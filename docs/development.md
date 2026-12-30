@@ -117,6 +117,47 @@ The tests cover the HTML controls, updater, persistence, failure recovery,
 HTTP API, security checks, and static container configuration. They do not
 replace container, browser, WebSerial, or pager-hardware tests.
 
+## Run the prebuilt container
+
+The recommended installation uses the root `docker-compose.yml` and pulls
+`ghcr.io/jankyneering/waffle-webui:latest`; it does not build from source:
+
+```bash
+docker compose pull
+docker compose up -d
+```
+
+Open <http://127.0.0.1:8000/webserial_config.html>. To update the image, run
+`docker compose pull` and `docker compose up -d` again. To stop it, run
+`docker compose down` without `-v` so the named volume and its settings remain.
+
+See the [container guide](../docker/webui/README.md) for the Docker CLI command,
+Portainer stacks, TrueNAS Custom YAML Apps, image tags, remote-access
+allowlists, and persistent-volume ownership.
+
+## Publish the GHCR image
+
+`.github/workflows/webui.yml` runs the host tests, browser-renders every view,
+and starts and health-checks the container before it publishes. It then builds
+`linux/amd64` and `linux/arm64` images with `packages: write` limited to the
+publishing job.
+
+- `main` publishes `latest`, `main`, and `sha-<full-commit>`.
+- `dev` publishes `nightly`, `dev`, and `sha-<full-commit>`.
+- A strict `vX.Y.Z` tag publishes that version, `latest`, and `sha-<full-commit>`.
+- A manual run on another branch publishes only `sha-<full-commit>`; it does not
+  replace `latest`.
+
+Tags can be overwritten by a later run. Use the image digest
+(`image@sha256:...`) for an immutable reference.
+
+New GHCR packages are private by default, including packages first published by
+Actions. After the first publish, the package maintainer must change the
+package visibility to **Public** in its GitHub package settings if anonymous
+pulls are intended. Verify with `docker pull
+ghcr.io/jankyneering/waffle-webui:latest`. Later workflow runs retain the
+existing package visibility.
+
 ## Build and run the container
 
 Start Docker Desktop or Podman Desktop on macOS or Windows. On Windows, Docker
@@ -186,3 +227,50 @@ HTML, server, or image changes.
 
 Firmware release channels are independent. Firmware manifests and assets stay
 in [`Waffle_sw`](https://github.com/Jankyneering/Waffle_sw).
+
+## Render the visual guide
+
+The visual guide uses the actual `tools/webserial_config.html`, not firmware
+framebuffers or manually drawn mockups. It captures the connection view, every
+HTML tab, and every collapsible card. Release data is a fixed fixture, no pager
+is connected, and no serial or flash operation is run.
+
+One-time setup on macOS or Linux:
+
+```bash
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r tools/requirements-visual-guide.txt
+python -m playwright install chromium
+```
+
+On Windows PowerShell, activate the environment with
+`.venv\Scripts\Activate.ps1` instead of `. .venv/bin/activate`, then run the
+same Python commands. On Debian or Ubuntu, install the browser's system
+libraries with `python -m playwright install --with-deps chromium`. On other
+Linux distributions, install the equivalent Chromium and font packages with
+the system package manager.
+
+Render and validate the guide:
+
+```bash
+python tools/render_visual_guide.py
+python tools/render_visual_guide.py --check
+```
+
+The renderer writes `docs/visual-guide.md`, `docs/webui/manifest.json`, and the
+PNG files referenced by the guide. Commit all of them after an intentional HTML
+or renderer change. `--check` renders in a temporary directory and compares the
+source and renderer hashes, Playwright version, viewport, view structure, guide
+text, and committed PNG integrity without replacing the screenshots. Browser
+pixel output can vary by operating system, so this mode does not compare fresh
+PNG pixels.
+
+Visual CI uses the pinned `mcr.microsoft.com/playwright/python:v1.66.1-noble`
+container. It uploads a `visual-guide-<full-commit>` artifact and uses
+`python tools/render_visual_guide.py --check-pixels` to require fresh PNG hashes
+and dimensions to match. If your local pixels differ, review and use the CI
+artifact rather than weakening the check.
+
+The normal host tests need only the Python standard library. Playwright is
+needed only to regenerate or browser-check the visual guide.

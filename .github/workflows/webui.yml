@@ -1,0 +1,205 @@
+name: Validate WebUI and publish GHCR image
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - dev
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: webui-${{ github.workflow }}-publish
+  cancel-in-progress: false
+
+jobs:
+  host-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Run host tests
+        run: python tests/host/run_tests.py
+
+  visual-guide:
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright/python:v1.66.1-noble
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify the pinned runtime
+        run: |
+          python --version
+          python -c "import importlib.metadata; assert importlib.metadata.version('playwright') == '1.66.1'"
+      - name: Install the pinned renderer
+        run: python -m pip install -r tools/requirements-visual-guide.txt
+      - name: Install Chromium
+        run: python -m playwright install chromium
+      - name: Render the canonical artifact
+        run: python tools/render_visual_guide.py --output-dir "${RUNNER_TEMP}/visual-guide"
+      - name: Upload the canonical artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-guide-${{ github.sha }}
+          path: ${{ runner.temp }}/visual-guide/
+      - name: Render and check every HTML view
+        run: python tools/render_visual_guide.py --check
+
+  container-smoke:
+    needs:
+      - host-tests
+      - visual-guide
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux/amd64
+            arch: amd64
+            port: 18000
+            timeout: 45
+          - platform: linux/arm64
+            arch: arm64
+            port: 18001
+            timeout: 90
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-qemu-action@v3
+        with:
+          platforms: ${{ matrix.platform }}
+      - name: Build a test image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/webui/Dockerfile
+          platforms: ${{ matrix.platform }}
+          load: true
+          tags: waffle-webui:ci-${{ matrix.arch }}
+          cache-from: type=gha,scope=waffle-webui-smoke-${{ matrix.arch }}
+          cache-to: type=gha,scope=waffle-webui-smoke-${{ matrix.arch }},mode=max
+      - name: Check Compose and start the container
+        shell: bash
+        env:
+          COMPOSE_PROJECT_NAME: waffle-webui-ci-${{ matrix.arch }}
+          WAFFLE_WEBUI_IMAGE: waffle-webui:ci-${{ matrix.arch }}
+          WAFFLE_WEBUI_PORT: ${{ matrix.port }}
+          WEBUI_CHANNEL: off
+          TIMEOUT: ${{ matrix.timeout }}
+        run: |
+          set -euo pipefail
+          docker compose version
+          docker compose -f docker-compose.yml config --format json > /tmp/waffle-compose.json
+          python - <<'PY'
+          import json
+          import os
+          with open('/tmp/waffle-compose.json') as handle:
+              service = json.load(handle)['services']['webui']
+          assert service['image'] == os.environ['WAFFLE_WEBUI_IMAGE']
+          assert service['ports'][0]['published'] == os.environ['WAFFLE_WEBUI_PORT']
+          assert service['ports'][0]['host_ip'] == '127.0.0.1'
+          assert service['read_only'] is True
+          assert service['environment']['WEBUI_CHANNEL'] == 'off'
+          PY
+          cleanup() {
+            docker compose -f docker-compose.yml logs --no-color || true
+            docker compose -f docker-compose.yml down --remove-orphans || true
+            docker volume rm -f "${COMPOSE_PROJECT_NAME}_waffle-webui-data" || true
+          }
+          trap cleanup EXIT
+          docker compose -f docker-compose.yml up --pull never -d
+          ready=false
+          for attempt in $(seq 1 "${TIMEOUT}"); do
+            if curl -fsS "http://127.0.0.1:${WAFFLE_WEBUI_PORT}/api/webui/status" -o /tmp/waffle-status.json; then
+              ready=true
+              break
+            fi
+            sleep 1
+          done
+          [[ "${ready}" == true ]]
+          python -c "import json; s=json.load(open('/tmp/waffle-status.json')); assert s['persistent'] and not s['autoUpdate']"
+          curl -fsS "http://127.0.0.1:${WAFFLE_WEBUI_PORT}/webserial_config.html" -o /tmp/waffle-webui.html
+          grep -q 'Waffle POCSAG' /tmp/waffle-webui.html
+          container_id=$(docker compose -f docker-compose.yml ps -q webui)
+          healthy=false
+          for attempt in $(seq 1 "${TIMEOUT}"); do
+            status=$(docker inspect --format '{{.State.Health.Status}}' "${container_id}")
+            if [[ "${status}" == "healthy" ]]; then
+              healthy=true
+              break
+            fi
+            [[ "${status}" != "unhealthy" ]]
+            sleep 1
+          done
+          [[ "${healthy}" == true ]]
+
+  publish-ghcr:
+    if: ${{ github.event_name != 'pull_request' }}
+    needs:
+      - host-tests
+      - visual-guide
+      - container-smoke
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Sign in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Select image tags
+        id: image
+        shell: bash
+        run: |
+          set -euo pipefail
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          tags=()
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            version_pattern='^v[0-9]+\.[0-9]+\.[0-9]+$'
+            if [[ ! "${GITHUB_REF_NAME}" =~ ${version_pattern} ]]; then
+              echo "Version tags must use vX.Y.Z: ${GITHUB_REF_NAME}" >&2
+              exit 1
+            fi
+            tags+=("${image}:${GITHUB_REF_NAME}" "${image}:latest")
+          elif [[ "${GITHUB_REF_NAME}" == "main" ]]; then
+            tags+=("${image}:latest" "${image}:main")
+          elif [[ "${GITHUB_REF_NAME}" == "dev" ]]; then
+            tags+=("${image}:nightly" "${image}:dev")
+          fi
+          tags+=("${image}:sha-${GITHUB_SHA}")
+          {
+            echo "reference=${image}"
+            echo "tags<<EOF"
+            printf '%s\n' "${tags[@]}"
+            echo "EOF"
+          } >> "${GITHUB_OUTPUT}"
+      - name: Build and push the image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/webui/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.image.outputs.tags }}
+          labels: |
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ github.ref_name }}
+          cache-from: type=gha,scope=waffle-webui
+          cache-to: type=gha,scope=waffle-webui,mode=max
+      - name: Print the published image
+        run: |
+          echo "${{ steps.image.outputs.reference }}"
+          echo "${{ steps.image.outputs.tags }}"

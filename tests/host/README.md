@@ -22,9 +22,15 @@ Coverage includes:
   volume writability, atomic-write directory fsync, and worker wake-up.
 - Dynamic HEAD routing, anti-framing headers, Host/Origin validation, settings
   API validation, and out-of-order browser request guards.
-- Static Dockerfile, Compose, and minimal build-context checks.
+- Static Dockerfile, development and GHCR Compose files, minimal build-context,
+  multi-architecture publishing, and container smoke-workflow checks.
+- Visual-guide source hashes, coverage of every HTML tab and collapsible card,
+  PNG integrity, dimensions, and guide links.
 - Documentation links, required guides, safety notes, cross-repository link
   style, and the unchanged License block.
 
 These are host and static checks only. They do not verify an actual container
-build/run, interactive browser behavior, WebSerial, or pager hardware.
+build/run, interactive browser behavior, WebSerial, or pager hardware. The
+GitHub Actions workflow separately performs a real container smoke test and
+renders every HTML view with pinned Playwright and Chromium. See
+`docs/development.md` for the optional local renderer setup.

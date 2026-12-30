@@ -5,6 +5,11 @@ installs firmware. Use a current Chromium-based browser, such as Chrome or
 Edge. WebSerial requires HTTPS or localhost. Firmware release features also
 require internet access to GitHub and to unpkg for `esptool-js` 0.8.3.
 
+See the [visual view guide](visual-guide.md) for screenshots rendered directly
+from the actual HTML. It includes the connection view, every tab, and every
+collapsible card. The images use fixed demonstration data and no connected
+pager.
+
 ## Safety and privacy
 
 - Backups contain WiFi, DAPNET, and ntfy credentials. Full backups also contain
@@ -21,6 +26,8 @@ require internet access to GitHub and to unpkg for `esptool-js` 0.8.3.
 
 ## Connect the pager
 
+![Connection view rendered from the HTML](webui/connection.png)
+
 1. Start the WebUI with the provided Python server or container.
 2. Close other programs and browser tabs that use the pager's serial port.
 3. Select **Connect Device** and select the pager's port.
@@ -33,6 +40,8 @@ Select **Disconnect** before you open another serial program. If the pager
 resets, select **Connect Device** again and select the port again.
 
 ## Live tab
+
+![Live tab rendered from the HTML](webui/tab-live.png)
 
 ### Screen mirror
 
@@ -57,6 +66,8 @@ Messages** requests the stored messages with `MSG_GET`.
 does not delete messages from the pager.
 
 ## Settings tab
+
+![Settings tab rendered from the HTML](webui/tab-settings.png)
 
 Changes in this tab do not all apply in the same way. Read the action that is
 next to each control.
@@ -160,6 +171,8 @@ inspect the pager before you retry.
 
 ## Update tab
 
+![Update tab rendered from the HTML](webui/tab-update.png)
+
 ### WebUI auto-update
 
 This card is available when the page is served by the provided server. It
@@ -230,6 +243,8 @@ The local file selectors are emergency fallbacks. The provided server downloads
 the selected manifests and images automatically.
 
 ## Debug tab
+
+![Debug tab rendered from the HTML](webui/tab-console.png)
 
 ### Message simulator
 
