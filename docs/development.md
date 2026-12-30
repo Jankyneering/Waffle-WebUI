@@ -270,10 +270,9 @@ it in the pinned CI container or an equivalent local environment.
 
 Visual CI uses the pinned `mcr.microsoft.com/playwright/python:v1.66.1-noble`
 container. It uploads a `visual-guide-<full-commit>-<run-attempt>` artifact and
-uses `python tools/render_visual_guide.py --check` for structural validation.
-The pinned-container artifact provides the canonical PNGs for strict
-`--check-pixels` validation; do not require identical pixels from arbitrary
-operating systems.
+uses `python tools/render_visual_guide.py --check-pixels` to require fresh PNG
+hashes and dimensions to match. If your local pixels differ, review and use the
+CI artifact rather than weakening the check.
 
 The normal host tests need only the Python standard library. Playwright is
 needed only to regenerate or browser-check the visual guide.

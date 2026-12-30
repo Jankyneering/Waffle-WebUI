@@ -33,7 +33,7 @@ class ContainerPublishingTests(unittest.TestCase):
             "group: webui-${{ github.workflow }}-publish",
             "version_pattern='^v[0-9]+\\.[0-9]+\\.[0-9]+$'",
             "python tests/host/run_tests.py",
-            "python tools/render_visual_guide.py --check",
+            "python tools/render_visual_guide.py --check-pixels",
             "mcr.microsoft.com/playwright/python:v1.66.1-noble",
             "actions/upload-artifact@v4",
             "name: visual-guide-${{ github.sha }}-${{ github.run_attempt }}",

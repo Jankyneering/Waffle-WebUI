@@ -50,7 +50,7 @@ jobs:
           name: visual-guide-${{ github.sha }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/visual-guide/
       - name: Render and check every HTML view
-        run: python tools/render_visual_guide.py --check
+        run: python tools/render_visual_guide.py --check-pixels
 
   container-smoke:
     needs:

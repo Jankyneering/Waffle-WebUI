@@ -94,54 +94,54 @@
   ],
   "images": {
     "webui/connection.png": {
-      "sha256": "90784ad63db24edfb358aed1905f5717063ad8fd3e687d50c7a258aaf121121a",
+      "sha256": "c98fc0b9f0aa8a55fc60d21d65bed97536f17f19a0c73bc077a7253ad863ab7a",
       "width": 900,
-      "height": 211
+      "height": 210
     },
     "webui/tab-live.png": {
-      "sha256": "0a083ac7b64a27a7998fdbfee17af996d320aba9475925d13fd1a80fad34c9eb",
+      "sha256": "09571883cb9a5d4f5188e797baa5055f12279eada39645a3d743516690b84e0f",
       "width": 900,
       "height": 526
     },
     "webui/tab-settings.png": {
-      "sha256": "5efb5627df21221ab90157444d8be2cce1be80720c737fa76b60950505cff5b5",
+      "sha256": "006ecdba7642a6d89ca102538f2dff21ec590b4ad5d596c93cad75a8cc8799f6",
       "width": 900,
-      "height": 1236
+      "height": 1228
     },
     "webui/tab-update.png": {
-      "sha256": "4b612d23c48df44aa6071eb7421acd11e1adf3392b6ceb9d5abf4e92fdf2040c",
+      "sha256": "d7789d3adbdf7e77451b6761fa092d2a57c7a5d44b819df7fd1df25750d4d981",
       "width": 900,
-      "height": 1540
+      "height": 1518
     },
     "webui/tab-console.png": {
-      "sha256": "f1d54646a88cb1a0e2ff0aaf3735b12d4a25ffba563e37ba95f339f5400e3fe6",
+      "sha256": "4adee4de6a1999bb5452aca90e82938bac8c2d60fb23d02b654292aed9ce98c7",
       "width": 900,
-      "height": 840
+      "height": 835
     },
     "webui/details-timeSettingsCard.png": {
-      "sha256": "4c7a02193b772598c32fb29a6f834ca06d3da26ce7deb481ff01d65db7951260",
+      "sha256": "9dfafce4e723464a2d7485c03bf119b895c164dcce4a2fe338c49d887e4d31bb",
       "width": 900,
-      "height": 486
+      "height": 478
     },
     "webui/details-wifiHandoverCard.png": {
-      "sha256": "a71d2163e5e0122b50c92a0725362ae8f2428e7505fc499276198c3c679f8bad",
+      "sha256": "89348756a7cce45d9474ccc0bd4ab3e361156126e6fba139c853b5546b838775",
       "width": 900,
-      "height": 1896
+      "height": 1871
     },
     "webui/details-pocsagAddressesCard.png": {
-      "sha256": "d9cc2298807b7f2270eefa1b74ee67ff5d9341bed3a84900b21db1e3f33976fc",
+      "sha256": "d6c907b6f897bd9044798030b268049fce5a578db265d1946b500f00e4cfcf87",
       "width": 900,
-      "height": 1338
+      "height": 1337
     },
     "webui/details-notificationsCard.png": {
-      "sha256": "ac335ed89f589c5a585e50038c1a504bf1cc2719d7673a17d133504e2c5f6edb",
+      "sha256": "b6426fe58ad00a32e0139b0ace3909934eaf71088560bbe95ead90e171967634",
       "width": 900,
-      "height": 859
+      "height": 841
     },
     "webui/details-localFilesFallback.png": {
-      "sha256": "555b77b4d424b228b788b6c4065289b24cc663115fcd58f19fee95c42ad65297",
+      "sha256": "d06e173ca8981909a18c95c89df3aa84b4783ff3b787a00ad25cce3704d83ef2",
       "width": 900,
-      "height": 266
+      "height": 246
     }
   }
 }
