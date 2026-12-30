@@ -1,0 +1,10 @@
+.DS_Store
+private
+build
+*Log*
+*log*
+*Log.yaml
+.venv/
+tools/.webui-data/
+__pycache__/
+*.py[cod]
