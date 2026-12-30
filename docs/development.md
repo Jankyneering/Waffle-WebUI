@@ -1,0 +1,188 @@
+# WebUI development quick start
+
+Use this guide to run, test, and change the WebUI. Run every command from the
+`Waffle-WebUI` repository root unless the instructions say otherwise.
+
+## Requirements
+
+- Git.
+- Python 3. The server and host tests use only the Python standard library.
+- A Chromium-based browser with WebSerial support, such as Chrome or Edge.
+- A Waffle pager and a data-capable USB cable for device tests.
+- Docker or Podman only for container development.
+- Internet access for firmware release features. Release lists use GitHub,
+  assets can use GitHub or the local proxy, and `esptool-js` 0.8.3 loads from
+  unpkg. Local file selectors do not remove the unpkg dependency.
+
+WebSerial requires HTTPS or localhost. The browser connects directly to the
+pager. The Python server and container do not access the USB device.
+
+## macOS
+
+1. Install Git and Python with Homebrew:
+
+   ```bash
+   brew install git python
+   ```
+
+2. Clone the repository:
+
+   ```bash
+   git clone https://github.com/Jankyneering/Waffle-WebUI.git
+   cd Waffle-WebUI
+   ```
+
+3. Start the server:
+
+   ```bash
+   python3 tools/serve_webui.py --host 127.0.0.1 --port 8000
+   ```
+
+4. Open <http://127.0.0.1:8000/webserial_config.html> in Chrome or Edge.
+
+For the complete project, clone `waffle-project` with `--recursive` instead.
+Then run the same commands from its `Waffle-WebUI` subdirectory.
+
+## Linux
+
+1. Install Git and Python with your package manager. For example:
+
+   ```bash
+   # Fedora, Rocky Linux, or RHEL
+   sudo dnf install git python3
+   ```
+
+   ```bash
+   # Debian or Ubuntu
+   sudo apt update
+   sudo apt install git python3
+   ```
+
+2. Clone and start the WebUI:
+
+   ```bash
+   git clone https://github.com/Jankyneering/Waffle-WebUI.git
+   cd Waffle-WebUI
+   python3 tools/serve_webui.py --host 127.0.0.1 --port 8000
+   ```
+
+3. Open <http://127.0.0.1:8000/webserial_config.html> in Chrome or Edge.
+
+The default listen address is `127.0.0.1`. Do not expose the unauthenticated
+server directly to an untrusted network. Use an SSH tunnel or a trusted HTTPS
+reverse proxy for remote access. See the
+[container guide](../docker/webui/README.md) for host allowlist settings.
+
+## Windows
+
+The repository does not run Windows CI. These steps are provided for
+convenience and are not verified by repository automation.
+
+1. Install Git for Windows and Python 3 from python.org. Enable the Python `py`
+   launcher during installation.
+2. Install Chrome or Edge.
+3. Open PowerShell, clone the repository, and start the server:
+
+   ```powershell
+   git clone https://github.com/Jankyneering/Waffle-WebUI.git
+   cd Waffle-WebUI
+   py -3 tools/serve_webui.py --host 127.0.0.1 --port 8000
+   ```
+
+4. Open <http://127.0.0.1:8000/webserial_config.html> in Chrome or Edge.
+
+Install the USB driver required by your board if Windows does not show the
+pager's serial port. The repository does not include a board-specific driver.
+
+## Connect a pager
+
+1. Close PlatformIO Monitor, esptool, other serial terminals, and other browser
+   tabs that use the pager.
+2. Select **Connect Device**.
+3. Select the pager's serial port. The WebUI opens it at 115200 baud.
+4. Wait for `PONG`. The WebUI waits up to 15 seconds before it loads the
+   configuration and messages.
+
+Only one program can own the serial port at a time.
+
+## Run the host tests
+
+| Platform | Command |
+|----------|---------|
+| macOS | `python3 tests/host/run_tests.py` |
+| Linux | `python3 tests/host/run_tests.py` |
+| Windows PowerShell | `py -3 tests/host/run_tests.py` |
+
+The tests cover the HTML controls, updater, persistence, failure recovery,
+HTTP API, security checks, and static container configuration. They do not
+replace container, browser, WebSerial, or pager-hardware tests.
+
+## Build and run the container
+
+Start Docker Desktop or Podman Desktop on macOS or Windows. On Windows, Docker
+Desktop uses the WSL2 backend. On Linux, start Docker Engine or configure
+rootless Podman. Rootless Podman needs subordinate UID/GID ranges; see the
+[container guide](../docker/webui/README.md#rootless-podman-uidgid-mappings).
+
+These commands work in bash and PowerShell. Replace `docker` with `podman` if
+you use Podman:
+
+```bash
+docker build -f docker/webui/Dockerfile -t waffle-webui:dev .
+docker volume create waffle-webui-data
+docker run -d --name waffle-webui --restart unless-stopped -p 127.0.0.1:8000:8000 -v waffle-webui-data:/data --read-only --cap-drop=ALL --security-opt no-new-privileges:true waffle-webui:dev
+```
+
+Open <http://127.0.0.1:8000/webserial_config.html>. The browser still connects
+directly to the pager USB port. Do not pass USB through to the container.
+
+You can also use Compose:
+
+```bash
+docker compose -f docker/webui/compose.yaml up --build -d
+```
+
+Podman Compose requires a separate Compose provider. Cleanup depends on how
+you started the container. For the direct-run container:
+
+```bash
+docker stop waffle-webui
+docker rm waffle-webui
+```
+
+For Compose:
+
+```bash
+docker compose -f docker/webui/compose.yaml down
+```
+
+The direct-run command uses the `waffle-webui-data` volume. The Compose file
+declares `webui-data`; Compose can prefix the actual volume name with the
+project name. These cleanup commands preserve named volumes and their settings
+and active HTML. Do not add `-v` unless you intend to delete the volume.
+
+## Change the WebUI
+
+- Edit `tools/webserial_config.html` for browser behavior and layout.
+- Edit `tools/serve_webui.py` for the server, updater, and release-asset proxy.
+- Edit `docker/webui/` for the image and Compose configuration.
+- Run the host tests after every change.
+- Reload the browser after an HTML change. Restart the Python server after a
+  server change.
+- Rebuild and recreate the container after an HTML, server, or image change.
+
+The host server defaults to auto-update **off**. The container defaults to
+**Release** and checks at startup and every 900 seconds. Release reads `main`;
+Nightly reads `dev`; Disabled stops checks. The setting is server-wide. On a
+host server, it persists in `tools/.webui-data` by default. Set
+`WEBUI_DATA_DIR` or `--data-dir` to override that path. In the container, it
+persists in `/data`.
+
+The auto-updater downloads only HTML from the selected GitHub branch. It does
+not install uncommitted local changes or new server code. A local image build
+does include the current local HTML, server, and image files. Push HTML to the
+selected branch for auto-update. Rebuild and recreate the image after local
+HTML, server, or image changes.
+
+Firmware release channels are independent. Firmware manifests and assets stay
+in [`Waffle_sw`](https://github.com/Jankyneering/Waffle_sw).

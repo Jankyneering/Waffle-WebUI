@@ -72,6 +72,24 @@ class WebUiHtmlTests(unittest.TestCase):
         )
         self.assertIn("LOGGERS: {", self.html)
 
+    def test_simulator_ric_default_and_validation(self):
+        self.assertIn(
+            'id="simRic" value="123" min="0" max="2097151" step="1" required',
+            self.html,
+        )
+        self.assertNotIn('value="6205009"', self.html)
+        handler = self.html[self.html.index("$('btnSimMsg').addEventListener"):]
+        self.assertIn("const ricValue = $('simRic').value.trim()", handler)
+        self.assertIn("Number(ricValue)", handler)
+        self.assertIn("ricValue === ''", handler)
+        self.assertIn("Number.isInteger(ric)", handler)
+        self.assertIn("ric < 0 || ric > POCSAG_MAX_RIC", handler)
+
+    def test_flash_log_distinguishes_hash_check_from_write(self):
+        self.assertIn("updateLog('Verifying firmware SHA-256…')", self.html)
+        self.assertIn("updateLog('Flash write complete. Resetting device…')", self.html)
+        self.assertNotIn("Flash write and verification complete", self.html)
+
     def test_tx_controls_are_absent(self):
         for identifier in (
             "POCSAG_TX",

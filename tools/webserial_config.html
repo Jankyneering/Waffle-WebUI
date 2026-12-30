@@ -888,7 +888,7 @@
                     <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:flex-end;">
                         <div>
                             <label style="font-size:0.8em; color:#aaa;">RIC Address</label><br>
-                            <input type="number" id="simRic" value="6205009" style="width:120px;">
+                            <input type="number" id="simRic" value="123" min="0" max="2097151" step="1" required style="width:120px;">
                         </div>
                         <div>
                             <label style="font-size:0.8em; color:#aaa;">RSSI (dBm)</label><br>
@@ -3382,7 +3382,7 @@
                         compress: true,
                         reportProgress: (fileIndex, written, total) => updateProgress(written, total)
                     });
-                    updateLog('Flash write and verification complete. Resetting device…');
+                    updateLog('Flash write complete. Resetting device…');
                     await resetDeviceAfterFlash(loader, nativeUsbJtag);
                 });
                 currentVersion = 'Unknown';
@@ -4327,10 +4327,14 @@
 
         // Message simulator
         $('btnSimMsg').addEventListener('click', () => {
-            const ric = parseInt($('simRic').value) || 0;
+            const ricValue = $('simRic').value.trim();
+            const ric = Number(ricValue);
             const rssi = parseInt($('simRssi').value) || -69;
             const text = $('simText').value || 'Test message';
-            if (!ric) { showStatus('Enter a RIC address', true); return; }
+            if (ricValue === '' || !Number.isInteger(ric) || ric < 0 || ric > POCSAG_MAX_RIC) {
+                showStatus(`Enter a RIC address from 0 to ${POCSAG_MAX_RIC}`, true);
+                return;
+            }
             sendCommand(`SIM_MSG ${ric} ${rssi} ${text}`);
             log(`>>> Simulating message on RIC ${ric} (RSSI ${rssi}): "${text}"`);
         });

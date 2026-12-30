@@ -1,0 +1,278 @@
+# WebUI user guide
+
+The Waffle WebUI configures a pager, mirrors its display, reads messages, and
+installs firmware. Use a current Chromium-based browser, such as Chrome or
+Edge. WebSerial requires HTTPS or localhost. Firmware release features also
+require internet access to GitHub and to unpkg for `esptool-js` 0.8.3.
+
+## Safety and privacy
+
+- Backups contain WiFi, DAPNET, and ntfy credentials. Full backups also contain
+  private message text. Store backup files securely.
+- **Clear Feed** clears only the browser's message list. It does not erase the
+  pager.
+- **Clear Messages** requests erasure of all stored messages after confirmation.
+  Verify the result with **Read All Messages**. The firmware can return `OK`
+  even if opening the message file for truncation fails.
+- **Factory recovery** and **Erase Entire Flash** erase the full 4 MB flash.
+  Read the warnings before you continue.
+- The settings API is not authenticated. Use localhost, an SSH tunnel, or a
+  trusted HTTPS reverse proxy.
+
+## Connect the pager
+
+1. Start the WebUI with the provided Python server or container.
+2. Close other programs and browser tabs that use the pager's serial port.
+3. Select **Connect Device** and select the pager's port.
+4. Wait for `PONG`. The connection opens at 115200 baud. The WebUI waits up to
+   15 seconds for the pager.
+5. After `PONG`, the WebUI requests the version, configuration, messages, and
+   screen contents.
+
+Select **Disconnect** before you open another serial program. If the pager
+resets, select **Connect Device** again and select the port again.
+
+## Live tab
+
+### Screen mirror
+
+The canvas shows the pager's 128 × 64 display. Screen updates arrive when the
+pager reports a redraw. **Capture Screen** requests a manual capture.
+
+The virtual buttons send the same commands as the pager buttons:
+
+- **▲** sends `BTN_UP`.
+- **▼** sends `BTN_DOWN`.
+- **●** sends `BTN_OK`.
+
+**Show Splash** sends `SPLASH`. The splash remains on the pager until a button
+event, including a virtual-button command.
+
+### Message feed
+
+New messages appear in the feed when the pager reports them. **Refresh
+Messages** requests the stored messages with `MSG_GET`.
+
+**Clear Feed** clears only this browser view. It does not send `MSG_CLEAR` and
+does not delete messages from the pager.
+
+## Settings tab
+
+Changes in this tab do not all apply in the same way. Read the action that is
+next to each control.
+
+### Device settings
+
+Edit the pager name, callsign, frequency, frequency offset, message order,
+backlight timeout, and LCD sleep timeout. Select **Actions → Write to Device**
+to save these settings.
+
+The effective frequency is `frequency + offset`. Use a range supported by your
+radio and your local frequency rules. Reboot after a frequency change to apply
+it.
+
+Backlight time is 10–120 seconds. LCD sleep is 10–300 seconds, or `0` to keep
+the display awake. Buttons and enabled non-XTIME messages wake the display.
+Status redraws and the message ticker do not wake it.
+
+### Time settings
+
+Select the automatic clock source:
+
+- **Time RIC** uses only the configured time RIC address.
+- **WiFi / NTP** uses NTP when WiFi is available. Optional fallback permits the
+  time RIC when WiFi or NTP is unavailable.
+
+RIC 200 and 216 are treated as UTC. RIC 208 and 224 are treated as local wall
+time. The fixed UTC offset supports fractions, but the firmware rounds the
+saved value to the nearest whole minute. Daylight saving time is not automatic.
+
+**Set time from WebUI** sends the browser's Unix time immediately. If browser
+offset detection is enabled, it also sends and saves the detected fixed offset.
+Use **Write to Device** to apply changes to the source, time RIC, fallback, or
+offset. After a daylight-saving change, set the time again or edit the offset.
+
+### WiFi, DAPNET, and ntfy
+
+Configure up to 32 known WiFi networks, the DAPNET account, and the ntfy
+server, topic, credentials, and poll interval. Select **Write to Device** to
+save them. **Check ntfy Status** requests the current ntfy state.
+
+Current DAPNET requests use Basic Auth with the hardcoded
+`http://hampager.de/api/calls` endpoint. This sends credentials over plaintext
+HTTP. Use DAPNET only on a trusted network. For a configurable ntfy endpoint,
+use HTTPS when credentials are set.
+
+DAPNET 401 means that the credentials were rejected. DAPNET 403 means that the
+account lacks read permission for `/api/calls`.
+
+### POCSAG addresses (RICs)
+
+Each row configures one RIC slot:
+
+- **Address** is a RIC in 0–2097151, or `-1` to disable the slot.
+- **On** enables message storage for that RIC.
+- **Notify** enables popup alerts.
+- **Vib**, **Buzz**, and **Flash** select notification methods when Notify is
+  on.
+- **Comment** gives the slot a readable name.
+
+Use **Write to Device** to save the table. Out-of-range values are preserved
+with a warning, but they cannot match over-the-air messages.
+
+### RIC notification editor
+
+Priority is 0–5, with 5 highest. A strictly higher-priority message replaces
+the current popup. Equal or lower-priority messages remain pending.
+
+Ringtone patterns 0–4 are preset rhythms. Pattern 5 is a triple frequency
+sweep. Patterns 6–15 select ten shared custom melodies. Vibration patterns 0–4
+select preset vibration rhythms.
+
+The custom melody editor accepts note tokens such as `C4:200`, `F#4:150`, and
+`R:100`. A melody can contain up to 64 notes or rests. Each duration is
+20–2000 ms, and the total is at most 5000 ms. MIDI import converts a melody to
+the same bounded format and flattens chords in time order.
+
+Browser previews use Web Audio and, when available, the browser vibration API.
+A pager buzzer requires a passive piezo buzzer on the BUZZER pin. Select
+**Write to Device** to save notification changes.
+
+### Actions
+
+- **Read from Device** requests the current configuration.
+- **Write to Device** validates and writes the edited configuration.
+- **Save Config to File** downloads a fresh configuration only.
+- **Save Full Backup** downloads fresh configuration and all stored messages
+  when the store contains at most 64 messages. A larger store fails validation;
+  the WebUI does not truncate the backup.
+- **Restore Backup from File** accepts a config-only or full backup. A full
+  backup can contain at most 64 messages.
+- **Read All Messages** requests every valid stored row.
+- **List SPIFFS Files** requests the pager's file list.
+- **Clear Messages** requests erasure after confirmation. Verify the result
+  with **Read All Messages**.
+- **Reboot Device** restarts the pager. Reconnect after it restarts.
+
+A full restore writes configuration before it restores messages. If the message
+restore fails, the new configuration may already be active. Reconnect and
+inspect the pager before you retry.
+
+## Update tab
+
+### WebUI auto-update
+
+This card is available when the page is served by the provided server. It
+controls only the WebUI HTML:
+
+- **Release — main** downloads HTML from `Waffle-WebUI/main`.
+- **Nightly — dev** downloads HTML from `Waffle-WebUI/dev`.
+- **Disabled** stops future checks.
+
+**Save & check now** stores the selection and starts a check. The setting is
+server-wide and shared by all users of that server. On a host server, it
+persists in `tools/.webui-data` by default. Set `WEBUI_DATA_DIR` or
+`--data-dir` to override that path. In the container, it persists in `/data`.
+The container checks at startup and every 900 seconds by default.
+
+The auto-updater downloads only committed HTML from the selected branch. A
+local image build includes the current local files. Rebuild and recreate the
+image after local HTML, server, or image changes. Reload the browser to use
+newly downloaded HTML.
+
+This setting does not select a firmware release.
+
+### Firmware update
+
+Firmware releases come from `Waffle_sw`. Select a channel:
+
+- **Alpha** contains feature-branch builds.
+- **Release** contains stable builds from `main`.
+- **Nightly / RC** contains the five newest nightly or RC builds from `dev`.
+
+Select **Refresh Releases**, select a build, and load its manifest. **Check
+Device Version** requests the installed version.
+
+To install a normal update:
+
+1. Select **Install Selected Release** and confirm.
+2. Keep the pager connected. Do not reset or unplug it during the write.
+3. Wait for the flash write to finish.
+4. Reconnect and select **Check Device Version**.
+
+A normal update writes only the application partition with `eraseAll: false`.
+It preserves SPIFFS configuration and messages. An older selection rolls back
+the application firmware.
+
+The updater accepts only the documented Lolin S3 Mini SX1278 images for
+ESP32-S3 with 4 MB flash. It checks the manifest, image layout, and SHA-256
+before flashing. Write completion is not post-write read-back verification;
+the updater does not read the flash back. Reconnect, check the version, and
+test the pager hardware after the update.
+
+### Factory recovery
+
+Factory recovery installs the bootloader, partition table, initial otadata,
+application, and default SPIFFS image. It first erases the entire 4 MB flash.
+All configuration, messages, custom ringtones, and NVS data are removed.
+
+Select a release with a complete factory image set, select **Erase & Factory
+Flash**, and type `FACTORY` to confirm. Reconnect and check the version after
+the reset.
+
+### Erase entire flash
+
+**Erase Entire Flash** wipes firmware, bootloader, NVS, otadata, and SPIFFS.
+Type `ERASE` to confirm. The pager will not boot Waffle until you perform
+factory recovery.
+
+The local file selectors are emergency fallbacks. The provided server downloads
+the selected manifests and images automatically.
+
+## Debug tab
+
+### Message simulator
+
+The simulator sends `SIM_MSG` through the pager's normal message path. The
+default RIC is `123`. Enter an integer RIC in 0–2097151, an RSSI, and text, then
+select **Simulate**. Configure and enable that RIC first to test storage,
+popups, and notifications. It injects a received message; it does not transmit
+POCSAG.
+
+### Console
+
+Enter one serial command without a newline and select **Send**. Leading and
+trailing whitespace is removed. The command limit is 4095 UTF-8 bytes.
+Destructive commands are not confirmed automatically by this field.
+
+Read the [firmware serial command reference](https://github.com/Jankyneering/Waffle_sw/blob/main/docs/reference.md#serial-interface)
+for all 33 commands and their safety behavior. Most handlers use prefix
+matching, so do not append comments to a command. Raw `MSG_DELETE` and
+`MSG_READ` operations can truncate rows after the first 64. Configuration
+staging is not atomic.
+
+**Hide automatic screen-capture messages** filters automatic capture traffic
+in the browser. Manual captures and errors remain visible. This preference
+does not change firmware logging.
+
+The browser saves the console log across disconnects and page reloads. **Clear**
+clears the browser log.
+
+### Logging
+
+**Received RIC logging** controls decoded RIC and message detail and applies
+immediately. The firmware logger switches control the individual ESP-IDF,
+Main, Radio, WiFi, LED, UI, and SPIFFS loggers. Firmware logger changes are
+saved with **Write to Device**.
+
+## Troubleshooting
+
+| Symptom | Action |
+|---------|--------|
+| WebSerial is unavailable | Use a current Chrome or Edge browser. Open the page through HTTPS or localhost, not as a local file. |
+| No `PONG` | Wait for boot to finish. Disconnect and reconnect. Close other serial programs. |
+| The port is busy | Close PlatformIO Monitor, esptool, serial terminals, and other browser tabs. |
+| The page is unreachable | Check the Python/container process and the URL. For a remote server, check the SSH tunnel or reverse proxy. |
+| The auto-update card is hidden | Serve the page with the provided server. The card uses `/api/webui/status`. |
+| An update fails | Read the update log. Check the selected release, manifest, image hash, cable, and power. Reconnect before retrying. |
+| Settings do not change | Select **Actions → Write to Device** and check the console for an acknowledgement or error. |

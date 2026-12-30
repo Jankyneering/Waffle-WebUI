@@ -11,6 +11,8 @@ Coverage includes:
 
 - WebUI raw commands, firmware release filtering, manifest validation, and
   deferred logger writes.
+- Simulator RIC validation and distinct pre-flash hash checking and
+  write-completion logging.
 - Separation between `Jankyneering/Waffle-WebUI` HTML updates and
   `Jankyneering/Waffle_sw` firmware assets.
 - Updater downloads, total watchdog deadlines, cancellation, independent
@@ -21,6 +23,8 @@ Coverage includes:
 - Dynamic HEAD routing, anti-framing headers, Host/Origin validation, settings
   API validation, and out-of-order browser request guards.
 - Static Dockerfile, Compose, and minimal build-context checks.
+- Documentation links, required guides, safety notes, cross-repository link
+  style, and the unchanged License block.
 
 These are host and static checks only. They do not verify an actual container
 build/run, interactive browser behavior, WebSerial, or pager hardware.

@@ -4,6 +4,9 @@ A small, non-root Alpine/Python image that serves `tools/webserial_config.html`
 and automatically updates that HTML from GitHub. It does not include PlatformIO,
 the ESP-IDF toolchain, Node.js, or a web framework.
 
+See the [development quick start](../../docs/development.md) for platform setup
+and the [WebUI user guide](../../docs/user-guide.md) for browser workflows.
+
 ## Update behavior
 
 - **Release** downloads `tools/webserial_config.html` from `main` in
@@ -140,9 +143,9 @@ An existing HTTPS reverse proxy also works. Add its public hostname to
 WEBUI_ALLOWED_HOSTS: "127.0.0.1,localhost,::1,waffle.example.com"
 ```
 
-Host and Origin headers are checked on every request to reduce DNS-rebinding and
-cross-site settings-write risk. A proxy must preserve the public Host or set it
-explicitly to one of the allowed names.
+The GET, HEAD, and POST handlers check Host and Origin headers to reduce
+DNS-rebinding and cross-site settings-write risk. A proxy must preserve the
+public Host or set it explicitly to one of the allowed names.
 
 The server and its settings API are unauthenticated. Keep the default localhost
 publishing, or put the container behind a trusted, authenticated HTTPS proxy.
