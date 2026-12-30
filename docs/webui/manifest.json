@@ -2,9 +2,9 @@
   "format": "waffle-webui-visual-guide",
   "version": 1,
   "source": "tools/webserial_config.html",
-  "source_sha256": "8c1d6ea8ab0c4b082f59c40efb3e54f8c41a3599503bfa1ee70fc4c0b411e95f",
+  "source_sha256": "30f37a398656729c96da593e0c9dc632c6c61a92f51a4b7bf4b5ce32dbd4bd1e",
   "renderer": "tools/render_visual_guide.py",
-  "renderer_sha256": "b8153f7c08b92c18644c3509baa60daed4e675fcb6ece981a6145467dccf4041",
+  "renderer_sha256": "3fa88fa49cc832cda774c4375f78919ce6a304adbfa71a66b6c74525505d6b44",
   "renderer_playwright_version": "1.66.1",
   "fixture_version": 1,
   "viewport": {
@@ -109,7 +109,7 @@
       "height": 1236
     },
     "webui/tab-update.png": {
-      "sha256": "829457901df2456da5db8c6f40db7a084b0a2eeae040e3b38bce6343fbcdef9d",
+      "sha256": "4b612d23c48df44aa6071eb7421acd11e1adf3392b6ceb9d5abf4e92fdf2040c",
       "width": 900,
       "height": 1540
     },

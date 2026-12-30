@@ -50,7 +50,7 @@ cd Waffle-WebUI
 py -3 tools/serve_webui.py --host 127.0.0.1 --port 8000
 ```
 
-Open <http://127.0.0.1:8000/webserial_config.html>. WebSerial requires HTTPS
+Open <http://127.0.0.1:8000/>. WebSerial requires HTTPS
 or localhost. Close other programs that use the pager before selecting
 **Connect Device**.
 
@@ -69,10 +69,11 @@ docker compose pull
 docker compose up -d
 ```
 
-Open <http://127.0.0.1:8000/webserial_config.html>. The default publishing
-address is loopback only. See the [container guide](docker/webui/README.md) for
-the Docker CLI command, Portainer and TrueNAS Custom YAML instructions, remote
-access allowlists, SSH tunnels, and HTTPS proxies.
+Open <http://127.0.0.1:8000/>. `/index.html` and
+`/webserial_config.html` serve the same page. The default publishing address is
+loopback only. See the [container guide](docker/webui/README.md) for the Docker
+CLI command, Portainer and TrueNAS Custom YAML instructions, remote-access
+allowlists, SSH tunnels, and NGINX `/webui` proxy configurations.
 
 The image is `ghcr.io/jankyneering/waffle-webui:latest`. `main`, `dev`,
 `nightly`, version, and commit-SHA tags are also published. Anonymous pulls

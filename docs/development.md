@@ -38,7 +38,7 @@ pager. The Python server and container do not access the USB device.
    python3 tools/serve_webui.py --host 127.0.0.1 --port 8000
    ```
 
-4. Open <http://127.0.0.1:8000/webserial_config.html> in Chrome or Edge.
+4. Open <http://127.0.0.1:8000/> in Chrome or Edge.
 
 For the complete project, clone `waffle-project` with `--recursive` instead.
 Then run the same commands from its `Waffle-WebUI` subdirectory.
@@ -66,7 +66,7 @@ Then run the same commands from its `Waffle-WebUI` subdirectory.
    python3 tools/serve_webui.py --host 127.0.0.1 --port 8000
    ```
 
-3. Open <http://127.0.0.1:8000/webserial_config.html> in Chrome or Edge.
+3. Open <http://127.0.0.1:8000/> in Chrome or Edge.
 
 The default listen address is `127.0.0.1`. Do not expose the unauthenticated
 server directly to an untrusted network. Use an SSH tunnel or a trusted HTTPS
@@ -89,7 +89,7 @@ convenience and are not verified by repository automation.
    py -3 tools/serve_webui.py --host 127.0.0.1 --port 8000
    ```
 
-4. Open <http://127.0.0.1:8000/webserial_config.html> in Chrome or Edge.
+4. Open <http://127.0.0.1:8000/> in Chrome or Edge.
 
 Install the USB driver required by your board if Windows does not show the
 pager's serial port. The repository does not include a board-specific driver.
@@ -127,7 +127,7 @@ docker compose pull
 docker compose up -d
 ```
 
-Open <http://127.0.0.1:8000/webserial_config.html>. To update the image, run
+Open <http://127.0.0.1:8000/>. To update the image, run
 `docker compose pull` and `docker compose up -d` again. To stop it, run
 `docker compose down` without `-v` so the named volume and its settings remain.
 
@@ -174,7 +174,7 @@ docker volume create waffle-webui-data
 docker run -d --name waffle-webui --restart unless-stopped -p 127.0.0.1:8000:8000 -v waffle-webui-data:/data --read-only --cap-drop=ALL --security-opt no-new-privileges:true waffle-webui:dev
 ```
 
-Open <http://127.0.0.1:8000/webserial_config.html>. The browser still connects
+Open <http://127.0.0.1:8000/>. The browser still connects
 directly to the pager USB port. Do not pass USB through to the container.
 
 You can also use Compose:
@@ -256,6 +256,7 @@ Render and validate the guide:
 ```bash
 python tools/render_visual_guide.py
 python tools/render_visual_guide.py --check
+python tools/render_visual_guide.py --check-pixels
 ```
 
 The renderer writes `docs/visual-guide.md`, `docs/webui/manifest.json`, and the
@@ -264,13 +265,15 @@ or renderer change. `--check` renders in a temporary directory and compares the
 source and renderer hashes, Playwright version, viewport, view structure, guide
 text, and committed PNG integrity without replacing the screenshots. Browser
 pixel output can vary by operating system, so this mode does not compare fresh
-PNG pixels.
+PNG pixels. `--check-pixels` also compares fresh PNG hashes and dimensions; use
+it in the pinned CI container or an equivalent local environment.
 
 Visual CI uses the pinned `mcr.microsoft.com/playwright/python:v1.66.1-noble`
-container. It uploads a `visual-guide-<full-commit>` artifact and uses
-`python tools/render_visual_guide.py --check-pixels` to require fresh PNG hashes
-and dimensions to match. If your local pixels differ, review and use the CI
-artifact rather than weakening the check.
+container. It uploads a `visual-guide-<full-commit>-<run-attempt>` artifact and
+uses `python tools/render_visual_guide.py --check` for structural validation.
+The pinned-container artifact provides the canonical PNGs for strict
+`--check-pixels` validation; do not require identical pixels from arbitrary
+operating systems.
 
 The normal host tests need only the Python standard library. Playwright is
 needed only to regenerate or browser-check the visual guide.

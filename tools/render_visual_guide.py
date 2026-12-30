@@ -136,7 +136,7 @@ class WebUIServer:
 
     @property
     def url(self):
-        return f"http://127.0.0.1:{self.port}/webserial_config.html"
+        return f"http://127.0.0.1:{self.port}/"
 
 
 def png_information(path):

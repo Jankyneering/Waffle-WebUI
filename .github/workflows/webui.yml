@@ -47,7 +47,7 @@ jobs:
       - name: Upload the canonical artifact
         uses: actions/upload-artifact@v4
         with:
-          name: visual-guide-${{ github.sha }}
+          name: visual-guide-${{ github.sha }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/visual-guide/
       - name: Render and check every HTML view
         run: python tools/render_visual_guide.py --check
@@ -62,11 +62,15 @@ jobs:
         include:
           - platform: linux/amd64
             arch: amd64
-            port: 18000
+            port: 18081
+            container_port: 80
+            base_path: /webui
             timeout: 45
           - platform: linux/arm64
             arch: arm64
             port: 18001
+            container_port: 8000
+            base_path: ""
             timeout: 90
     runs-on: ubuntu-latest
     steps:
@@ -91,6 +95,8 @@ jobs:
           COMPOSE_PROJECT_NAME: waffle-webui-ci-${{ matrix.arch }}
           WAFFLE_WEBUI_IMAGE: waffle-webui:ci-${{ matrix.arch }}
           WAFFLE_WEBUI_PORT: ${{ matrix.port }}
+          WEBUI_PORT: ${{ matrix.container_port }}
+          WEBUI_BASE_PATH: ${{ matrix.base_path }}
           WEBUI_CHANNEL: off
           TIMEOUT: ${{ matrix.timeout }}
         run: |
@@ -104,8 +110,11 @@ jobs:
               service = json.load(handle)['services']['webui']
           assert service['image'] == os.environ['WAFFLE_WEBUI_IMAGE']
           assert service['ports'][0]['published'] == os.environ['WAFFLE_WEBUI_PORT']
+          assert str(service['ports'][0]['target']) == os.environ['WEBUI_PORT']
           assert service['ports'][0]['host_ip'] == '127.0.0.1'
           assert service['read_only'] is True
+          assert service['environment']['WEBUI_PORT'] == os.environ['WEBUI_PORT']
+          assert service['environment']['WEBUI_BASE_PATH'] == os.environ['WEBUI_BASE_PATH']
           assert service['environment']['WEBUI_CHANNEL'] == 'off'
           PY
           cleanup() {
@@ -115,9 +124,10 @@ jobs:
           }
           trap cleanup EXIT
           docker compose -f docker-compose.yml up --pull never -d
+          base_url="http://127.0.0.1:${WAFFLE_WEBUI_PORT}${WEBUI_BASE_PATH}/"
           ready=false
           for attempt in $(seq 1 "${TIMEOUT}"); do
-            if curl -fsS "http://127.0.0.1:${WAFFLE_WEBUI_PORT}/api/webui/status" -o /tmp/waffle-status.json; then
+            if curl -fsS "${base_url}api/webui/status" -o /tmp/waffle-status.json; then
               ready=true
               break
             fi
@@ -125,8 +135,15 @@ jobs:
           done
           [[ "${ready}" == true ]]
           python -c "import json; s=json.load(open('/tmp/waffle-status.json')); assert s['persistent'] and not s['autoUpdate']"
-          curl -fsS "http://127.0.0.1:${WAFFLE_WEBUI_PORT}/webserial_config.html" -o /tmp/waffle-webui.html
+          curl -fsS "${base_url}" -o /tmp/waffle-webui.html
           grep -q 'Waffle POCSAG' /tmp/waffle-webui.html
+          if [[ -n "${WEBUI_BASE_PATH}" ]]; then
+            status=$(curl -sS -D /tmp/waffle-redirect-headers -o /dev/null -w '%{http_code}' "http://127.0.0.1:${WAFFLE_WEBUI_PORT}${WEBUI_BASE_PATH}")
+            [[ "${status}" == "308" ]]
+            grep -qi "^Location: ${WEBUI_BASE_PATH}/" /tmp/waffle-redirect-headers
+            status=$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:${WAFFLE_WEBUI_PORT}/api/webui/status")
+            [[ "${status}" == "404" ]]
+          fi
           container_id=$(docker compose -f docker-compose.yml ps -q webui)
           healthy=false
           for attempt in $(seq 1 "${TIMEOUT}"); do
@@ -153,6 +170,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-qemu-action@v3
       - name: Sign in to GHCR
         uses: docker/login-action@v3
         with:

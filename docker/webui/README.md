@@ -90,12 +90,12 @@ docker compose up -d
 
 If you already cloned the repository, run `docker compose up -d` from its root;
 the download is unnecessary. Open
-<http://127.0.0.1:8000/webserial_config.html>.
+<http://127.0.0.1:8000/>.
 
 The root `docker-compose.yml`:
 
 - pulls `ghcr.io/jankyneering/waffle-webui:latest` and has no `build:` section;
-- publishes only on `127.0.0.1:8000` by default;
+- publishes only on `127.0.0.1:8000`, mapped to container port `8000`, by default;
 - uses the persistent named volume `waffle-webui-data` at `/data`;
 - runs with a read-only root filesystem, no capabilities, and no new privileges;
 - defaults to HTML channel `release` and a 900-second check interval.
@@ -243,7 +243,7 @@ For a remote server, an SSH tunnel is sufficient:
 ssh -L 8000:127.0.0.1:8000 user@server
 ```
 
-Then open <http://127.0.0.1:8000/webserial_config.html> on the local machine.
+Then open <http://127.0.0.1:8000/> on the local machine.
 An existing HTTPS reverse proxy also works. Add its public hostname to
 `WEBUI_ALLOWED_HOSTS`, while retaining `127.0.0.1` for the image healthcheck:
 
@@ -258,6 +258,86 @@ public Host or set it explicitly to one of the allowed names.
 The server and its settings API are unauthenticated. Keep the default localhost
 publishing, or put the container behind a trusted, authenticated HTTPS proxy.
 Do not expose plain HTTP directly to an untrusted network.
+
+### NGINX reverse proxy and `/webui`
+
+The server returns the WebUI directly at `/`; `/index.html` and
+`/webserial_config.html` are aliases. API and firmware-asset URLs in the HTML
+are relative. Use a trailing-slash page URL such as
+`https://waffle.example.com/webui/` so those URLs resolve below the prefix.
+
+Choose **one** of the following methods. Do not combine them.
+
+#### Option 1: preserve the prefix in the WebUI container
+
+Create `.env` next to the root `docker-compose.yml`:
+
+```dotenv
+WAFFLE_WEBUI_PORT=8081
+WEBUI_PORT=80
+WEBUI_BASE_PATH=/webui
+WEBUI_ALLOWED_HOSTS=127.0.0.1,localhost,::1,waffle.example.com
+```
+
+This publishes `127.0.0.1:8081` and maps it to container port `80`. Recreate the
+container with `docker compose up -d`. In the HTTPS NGINX server on the Docker
+host, use:
+
+```nginx
+location = /webui {
+    return 308 /webui/;
+}
+
+location /webui/ {
+    # No trailing slash: NGINX preserves /webui/ in the upstream request.
+    proxy_pass http://127.0.0.1:8081;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+```
+
+The container expects the preserved prefix because `WEBUI_BASE_PATH=/webui`.
+Open `https://waffle.example.com/webui/`; `/webui` redirects to that URL.
+
+#### Option 2: strip the prefix at NGINX
+
+Use the same port settings, but leave the container base path empty:
+
+```dotenv
+WAFFLE_WEBUI_PORT=8081
+WEBUI_PORT=80
+WEBUI_BASE_PATH=
+WEBUI_ALLOWED_HOSTS=127.0.0.1,localhost,::1,waffle.example.com
+```
+
+Recreate the container, then use a **trailing slash** on `proxy_pass`:
+
+```nginx
+location = /webui {
+    return 308 /webui/;
+}
+
+location /webui/ {
+    # The trailing slash replaces /webui/ with / in the upstream request.
+    proxy_pass http://127.0.0.1:8081/;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+```
+
+NGINX converts `/webui/api/webui/status` to `/api/webui/status`. The container
+must use the default empty `WEBUI_BASE_PATH`. If the container also uses
+`/webui`, it receives a path outside its configured base and returns 404.
+
+These examples assume NGINX runs directly on the Docker host. If NGINX runs in
+a container, `127.0.0.1` refers to the NGINX container, not the WebUI host. Use
+the WebUI container or Compose service address on a shared Docker network
+instead, and adjust the port and publishing configuration accordingly.
+
+WebSerial requires HTTPS or localhost. Use a trusted, authenticated HTTPS
+proxy for remote access; these NGINX fragments do not add authentication. The
+browser connects directly to the pager USB device, so the container does not
+need USB passthrough.
 
 ### Optional direct remote access
 
@@ -297,7 +377,8 @@ proxy for WebSerial and for any untrusted network.
 | Variable | Default | Purpose |
 |----------|---------|---------|
 | `WEBUI_HOST` | `0.0.0.0` in the image | Listen address inside the container |
-| `WEBUI_PORT` | `8000` | Listen port |
+| `WEBUI_PORT` | `8000` | Listen port inside the container; also the target port in root Compose |
+| `WEBUI_BASE_PATH` | empty | Optional URL prefix such as `/webui`, without a trailing slash |
 | `WEBUI_DATA_DIR` | `/data` | Persistent settings/status/HTML directory |
 | `WEBUI_CHANNEL` | `release` | Initial channel: `release`, `nightly`, or `off` |
 | `WEBUI_UPDATE_INTERVAL_SECONDS` | `900` | Delay between update checks |
@@ -310,7 +391,9 @@ The root Compose file also accepts these interpolation variables:
 |----------|---------|---------|
 | `WAFFLE_WEBUI_IMAGE` | `ghcr.io/jankyneering/waffle-webui:latest` | Image reference; pin a version or SHA tag when needed |
 | `WAFFLE_WEBUI_BIND_ADDRESS` | `127.0.0.1` | Host address used for the published port |
-| `WAFFLE_WEBUI_PORT` | `8000` | Host port mapped to container port 8000 |
+| `WAFFLE_WEBUI_PORT` | `8000` | Host port mapped to the container port selected by `WEBUI_PORT` |
+| `WEBUI_PORT` | `8000` | Container listen port and published-port target; use `80` for an `8081:80` mapping |
+| `WEBUI_BASE_PATH` | empty | Optional prefix preserved by the container, for example `/webui` |
 
 The image build context is restricted to `tools/serve_webui.py` and
 `tools/webserial_config.html` by the root `.dockerignore`; local updater data,
@@ -323,6 +406,11 @@ The server defaults to auto-update off for host development:
 ```bash
 python3 tools/serve_webui.py --port 8000
 ```
+
+Open `http://127.0.0.1:8000/`. To serve the same page below a prefix, run
+`python3 tools/serve_webui.py --port 8000 --base-path /webui` and open
+`http://127.0.0.1:8000/webui/`. The base path must start with `/` and must not
+end with `/`.
 
 To try the updater without a container:
 

@@ -24,6 +24,16 @@ pager.
 - The settings API is not authenticated. Use localhost, an SSH tunnel, or a
   trusted HTTPS reverse proxy.
 
+## Open the WebUI
+
+Open the server's root URL, such as `http://127.0.0.1:8000/`. The server also
+provides `/index.html` and `/webserial_config.html` as aliases. When a reverse
+proxy uses a prefix, open the trailing-slash URL, such as
+`https://waffle.example.com/webui/`. The page uses relative API and firmware-
+asset URLs so the same HTML works at the root or under a prefix. See the
+[container guide](../docker/webui/README.md#nginx-reverse-proxy-and-webui) for
+the two supported NGINX configurations.
+
 ## Connect the pager
 
 ![Connection view rendered from the HTML](webui/connection.png)
@@ -288,6 +298,6 @@ saved with **Write to Device**.
 | No `PONG` | Wait for boot to finish. Disconnect and reconnect. Close other serial programs. |
 | The port is busy | Close PlatformIO Monitor, esptool, serial terminals, and other browser tabs. |
 | The page is unreachable | Check the Python/container process and the URL. For a remote server, check the SSH tunnel or reverse proxy. |
-| The auto-update card is hidden | Serve the page with the provided server. The card uses `/api/webui/status`. |
+| The auto-update card is hidden | Serve the page with the provided server. The card uses the relative URL `api/webui/status`. |
 | An update fails | Read the update log. Check the selected release, manifest, image hash, cable, and power. Reconnect before retrying. |
 | Settings do not change | Select **Actions → Write to Device** and check the console for an acknowledgement or error. |

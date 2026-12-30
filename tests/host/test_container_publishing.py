@@ -15,9 +15,11 @@ class ContainerPublishingTests(unittest.TestCase):
         )
         self.assertNotIn("build:", compose)
         self.assertIn(
-            '"${WAFFLE_WEBUI_BIND_ADDRESS:-127.0.0.1}:${WAFFLE_WEBUI_PORT:-8000}:8000"',
+            '"${WAFFLE_WEBUI_BIND_ADDRESS:-127.0.0.1}:${WAFFLE_WEBUI_PORT:-8000}:${WEBUI_PORT:-8000}"',
             compose,
         )
+        self.assertIn('WEBUI_PORT: "${WEBUI_PORT:-8000}"', compose)
+        self.assertIn('WEBUI_BASE_PATH: "${WEBUI_BASE_PATH:-}"', compose)
         self.assertIn("waffle-webui-data:/data", compose)
         self.assertIn("read_only: true", compose)
         self.assertIn("no-new-privileges:true", compose)
@@ -34,6 +36,7 @@ class ContainerPublishingTests(unittest.TestCase):
             "python tools/render_visual_guide.py --check",
             "mcr.microsoft.com/playwright/python:v1.66.1-noble",
             "actions/upload-artifact@v4",
+            "name: visual-guide-${{ github.sha }}-${{ github.run_attempt }}",
             "python tools/render_visual_guide.py --output-dir",
             "docker/build-push-action@v6",
             "docker/setup-qemu-action@v3",
@@ -56,6 +59,11 @@ class ContainerPublishingTests(unittest.TestCase):
                 self.assertIn(source, workflow)
         self.assertIn("if: ${{ github.event_name != 'pull_request' }}", workflow)
         self.assertIn("needs:", workflow)
+        self.assertEqual(workflow.count("uses: docker/setup-qemu-action@v3"), 2)
+        self.assertIn("WEBUI_PORT: ${{ matrix.container_port }}", workflow)
+        self.assertIn("WEBUI_BASE_PATH: ${{ matrix.base_path }}", workflow)
+        self.assertIn("container_port: 80", workflow)
+        self.assertIn("base_path: /webui", workflow)
 
     def test_renderer_dependency_is_pinned(self):
         requirements = (ROOT / "tools" / "requirements-visual-guide.txt").read_text(

@@ -8,10 +8,12 @@ services:
     security_opt:
       - no-new-privileges:true
     ports:
-      - "${WAFFLE_WEBUI_BIND_ADDRESS:-127.0.0.1}:${WAFFLE_WEBUI_PORT:-8000}:8000"
+      - "${WAFFLE_WEBUI_BIND_ADDRESS:-127.0.0.1}:${WAFFLE_WEBUI_PORT:-8000}:${WEBUI_PORT:-8000}"
     volumes:
       - waffle-webui-data:/data
     environment:
+      WEBUI_PORT: "${WEBUI_PORT:-8000}"
+      WEBUI_BASE_PATH: "${WEBUI_BASE_PATH:-}"
       WEBUI_CHANNEL: "${WEBUI_CHANNEL:-release}"
       WEBUI_UPDATE_INTERVAL_SECONDS: "${WEBUI_UPDATE_INTERVAL_SECONDS:-900}"
       WEBUI_REPOSITORY: "${WEBUI_REPOSITORY:-Jankyneering/Waffle-WebUI}"
