@@ -64,6 +64,10 @@ class ContainerPublishingTests(unittest.TestCase):
         self.assertIn("WEBUI_BASE_PATH: ${{ matrix.base_path }}", workflow)
         self.assertIn("container_port: 80", workflow)
         self.assertIn("base_path: /webui", workflow)
+        self.assertLess(
+            workflow.index("Install the pinned renderer"),
+            workflow.index("Verify the pinned runtime"),
+        )
 
     def test_renderer_dependency_is_pinned(self):
         requirements = (ROOT / "tools" / "requirements-visual-guide.txt").read_text(
