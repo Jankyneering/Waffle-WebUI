@@ -549,6 +549,10 @@ class ContainerFileTests(unittest.TestCase):
         self.assertIn('VOLUME ["/data"]', dockerfile)
         self.assertIn("HEALTHCHECK", dockerfile)
         self.assertIn("/api/webui/status", dockerfile)
+        self.assertIn("WEBUI_BASE_PATH=", dockerfile)
+        self.assertIn("EXPOSE 80 8000", dockerfile)
+        self.assertIn("os.environ.get('WEBUI_PORT','8000')", dockerfile)
+        self.assertIn("base+'/api/webui/status'", dockerfile)
         self.assertIn('ENTRYPOINT ["python", "/app/serve_webui.py"]', dockerfile)
         self.assertIn("WEBUI_REPOSITORY=Jankyneering/Waffle-WebUI", dockerfile)
         self.assertIn('org.opencontainers.image.source="https://github.com/Jankyneering/Waffle-WebUI"', dockerfile)
@@ -584,8 +588,11 @@ class ContainerFileTests(unittest.TestCase):
             self.assertEqual(html.count(f'id="{element_id}"'), 1)
         self.assertIn("Release — main", html)
         self.assertIn("Nightly — dev", html)
-        self.assertIn("/api/webui/status", html)
-        self.assertIn("/api/webui/settings", html)
+        self.assertIn("fetch('api/webui/status'", html)
+        self.assertIn("fetch('api/webui/settings'", html)
+        self.assertNotIn("fetch('/api/webui/", html)
+        self.assertIn("urls.push(`release-assets/", html)
+        self.assertNotIn("location.origin}/release-assets", html)
         self.assertIn("saveWebuiUpdateChannel", html)
         self.assertIn("let webuiUpdateRequestSerial = 0;", html)
         self.assertIn("requestSerial !== webuiUpdateRequestSerial", html)
@@ -673,9 +680,11 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(status["activeSource"], "builtin")
         self.assertFalse(status["autoUpdate"])
 
-        status_code, body = self.get("/webserial_config.html")
-        self.assertEqual(status_code, 200)
-        self.assertEqual(body, serve_webui.BUILTIN_HTML.read_bytes())
+        for path in ("/", "/index.html", "/webserial_config.html"):
+            with self.subTest(path=path):
+                status_code, body = self.get(path)
+                self.assertEqual(status_code, 200)
+                self.assertEqual(body, serve_webui.BUILTIN_HTML.read_bytes())
 
     def test_settings_api_persists_channel_and_wakes_worker(self):
         with mock.patch.object(
@@ -761,6 +770,133 @@ class ApiTests(unittest.TestCase):
         )
         self.assertEqual(status_code, 403)
         self.assertFalse((self.data_dir / "settings.json").exists())
+
+
+class BasePathValidationTests(unittest.TestCase):
+    def test_base_path_normalization(self):
+        for value in (None, "", "/", "  "):
+            self.assertEqual(serve_webui.normalize_base_path(value), "")
+        self.assertEqual(serve_webui.normalize_base_path(" /webui "), "/webui")
+        self.assertEqual(
+            serve_webui.normalize_base_path("/proxy/webui-1"), "/proxy/webui-1"
+        )
+        for value in (
+            "webui",
+            "/webui/",
+            "/webui//nested",
+            "/webui/./nested",
+            "/webui/../admin",
+            "/web ui",
+            "https://example.com/webui",
+        ):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                serve_webui.normalize_base_path(value)
+
+
+class BasePathApiTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.data_dir = Path(self.temporary.name)
+        self.updater = serve_webui.WebUIUpdater(self.data_dir, channel="off")
+        self.server = serve_webui.WebUIHTTPServer(
+            ("127.0.0.1", 0), self.updater, base_path="/webui"
+        )
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+        self.port = self.server.server_address[1]
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join(timeout=5)
+        self.updater.stop()
+        self.temporary.cleanup()
+
+    def request(self, method, path, value=None):
+        data = None if value is None else json.dumps(value).encode("utf-8")
+        headers = {"Content-Type": "application/json"} if data is not None else {}
+        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        try:
+            connection.request(method, path, body=data, headers=headers)
+            response = connection.getresponse()
+            body = response.read()
+            response_headers = {key.lower(): item for key, item in response.getheaders()}
+            return response.status, response_headers, body
+        finally:
+            connection.close()
+
+    def test_exact_base_redirects_and_index_serves_html(self):
+        status, headers, _ = self.request("GET", "/webui")
+        self.assertEqual(status, 308)
+        self.assertEqual(headers["location"], "/webui/")
+
+        for path in ("/webui/", "/webui/index.html", "/webui/webserial_config.html"):
+            with self.subTest(path=path):
+                status, headers, body = self.request("GET", path)
+                self.assertEqual(status, 200)
+                self.assertEqual(body, serve_webui.BUILTIN_HTML.read_bytes())
+                self.assertTrue(headers["content-type"].startswith("text/html"))
+                self.assertEqual(headers["cache-control"], "no-store")
+
+        status, headers, body = self.request("HEAD", "/webui/")
+        self.assertEqual(status, 200)
+        self.assertEqual(body, b"")
+        self.assertEqual(
+            headers["content-length"], str(len(serve_webui.BUILTIN_HTML.read_bytes()))
+        )
+
+    def test_prefixed_api_and_settings_work(self):
+        status, _, _ = self.request(
+            "POST", "/api/webui/settings", {"channel": "release"}
+        )
+        self.assertEqual(status, 404)
+        self.assertFalse((self.data_dir / "settings.json").exists())
+
+        status, _, body = self.request("GET", "/webui/api/webui/status")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body)["channel"], "off")
+        status, _, body = self.request(
+            "POST", "/webui/api/webui/settings", {"channel": "off"}
+        )
+        self.assertEqual(status, 202)
+        self.assertEqual(json.loads(body)["channel"], "off")
+        self.assertEqual(
+            json.loads((self.data_dir / "settings.json").read_text()),
+            {"channel": "off"},
+        )
+
+    def test_prefixed_release_assets_and_static_files_are_routed(self):
+        unavailable = HTTPError(
+            "https://example.invalid", 404, "Not Found", None, None
+        )
+        with mock.patch.object(
+            serve_webui, "urlopen", side_effect=unavailable
+        ) as download:
+            status, _, _ = self.request(
+                "GET", "/webui/release-assets/v0.0.1/manifest.json"
+            )
+        self.assertEqual(status, 404)
+        self.assertEqual(
+            download.call_args.args[0].full_url,
+            "https://github.com/Jankyneering/Waffle_sw/releases/download/v0.0.1/manifest.json",
+        )
+
+        status, _, body = self.request("GET", "/webui/requirements-visual-guide.txt")
+        self.assertEqual(status, 200)
+        self.assertEqual(
+            body, (ROOT / "tools" / "requirements-visual-guide.txt").read_bytes()
+        )
+
+    def test_paths_outside_the_base_are_not_served(self):
+        for path in (
+            "/",
+            "/api/webui/status",
+            "/webui-other/",
+            "/release-assets/v0.0.1/manifest.json",
+        ):
+            with self.subTest(path=path):
+                status, _, _ = self.request("GET", path)
+                self.assertEqual(status, 404)
 
 
 if __name__ == "__main__":

@@ -5,6 +5,11 @@ installs firmware. Use a current Chromium-based browser, such as Chrome or
 Edge. WebSerial requires HTTPS or localhost. Firmware release features also
 require internet access to GitHub and to unpkg for `esptool-js` 0.8.3.
 
+See the [visual view guide](visual-guide.md) for screenshots rendered directly
+from the actual HTML. It includes the connection view, every tab, and every
+collapsible card. The images use fixed demonstration data and no connected
+pager.
+
 ## Safety and privacy
 
 - Backups contain WiFi, DAPNET, and ntfy credentials. Full backups also contain
@@ -19,7 +24,19 @@ require internet access to GitHub and to unpkg for `esptool-js` 0.8.3.
 - The settings API is not authenticated. Use localhost, an SSH tunnel, or a
   trusted HTTPS reverse proxy.
 
+## Open the WebUI
+
+Open the server's root URL, such as `http://127.0.0.1:8000/`. The server also
+provides `/index.html` and `/webserial_config.html` as aliases. When a reverse
+proxy uses a prefix, open the trailing-slash URL, such as
+`https://waffle.example.com/webui/`. The page uses relative API and firmware-
+asset URLs so the same HTML works at the root or under a prefix. See the
+[container guide](../docker/webui/README.md#nginx-reverse-proxy-and-webui) for
+the two supported NGINX configurations.
+
 ## Connect the pager
+
+![Connection view rendered from the HTML](webui/connection.png)
 
 1. Start the WebUI with the provided Python server or container.
 2. Close other programs and browser tabs that use the pager's serial port.
@@ -33,6 +50,8 @@ Select **Disconnect** before you open another serial program. If the pager
 resets, select **Connect Device** again and select the port again.
 
 ## Live tab
+
+![Live tab rendered from the HTML](webui/tab-live.png)
 
 ### Screen mirror
 
@@ -57,6 +76,8 @@ Messages** requests the stored messages with `MSG_GET`.
 does not delete messages from the pager.
 
 ## Settings tab
+
+![Settings tab rendered from the HTML](webui/tab-settings.png)
 
 Changes in this tab do not all apply in the same way. Read the action that is
 next to each control.
@@ -160,6 +181,8 @@ inspect the pager before you retry.
 
 ## Update tab
 
+![Update tab rendered from the HTML](webui/tab-update.png)
+
 ### WebUI auto-update
 
 This card is available when the page is served by the provided server. It
@@ -231,6 +254,8 @@ the selected manifests and images automatically.
 
 ## Debug tab
 
+![Debug tab rendered from the HTML](webui/tab-console.png)
+
 ### Message simulator
 
 The simulator sends `SIM_MSG` through the pager's normal message path. The
@@ -273,6 +298,6 @@ saved with **Write to Device**.
 | No `PONG` | Wait for boot to finish. Disconnect and reconnect. Close other serial programs. |
 | The port is busy | Close PlatformIO Monitor, esptool, serial terminals, and other browser tabs. |
 | The page is unreachable | Check the Python/container process and the URL. For a remote server, check the SSH tunnel or reverse proxy. |
-| The auto-update card is hidden | Serve the page with the provided server. The card uses `/api/webui/status`. |
+| The auto-update card is hidden | Serve the page with the provided server. The card uses the relative URL `api/webui/status`. |
 | An update fails | Read the update log. Check the selected release, manifest, image hash, cable, and power. Reconnect before retrying. |
 | Settings do not change | Select **Actions → Write to Device** and check the console for an acknowledgement or error. |

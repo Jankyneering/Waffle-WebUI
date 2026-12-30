@@ -137,6 +137,17 @@ def origin_hostname(value):
         return None
 
 
+def normalize_base_path(value):
+    value = (value or "").strip()
+    if value in ("", "/"):
+        return ""
+    if not re.fullmatch(r"/[A-Za-z0-9._~/-]+", value) or value.endswith("/"):
+        raise ValueError("Base path must be empty or an absolute path without a trailing slash")
+    if any(segment in ("", ".", "..") for segment in value.split("/")[1:]):
+        raise ValueError("Base path contains an invalid segment")
+    return value
+
+
 class WebUIUpdater:
     def __init__(self, data_dir, repository=WEBUI_REPOSITORY, channel="off", interval_seconds=900):
         if not REPOSITORY_PATTERN.fullmatch(repository):
@@ -546,11 +557,12 @@ class WebUIHTTPServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
 
-    def __init__(self, address, updater, allowed_hosts=None):
+    def __init__(self, address, updater, allowed_hosts=None, base_path=""):
         self.updater = updater
         self.allowed_hosts = set(
             allowed_hosts or parse_allowed_hosts(DEFAULT_ALLOWED_HOSTS)
         )
+        self.base_path = normalize_base_path(base_path)
         super().__init__(address, WebUIHandler)
 
 
@@ -560,9 +572,38 @@ class WebUIHandler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(TOOLS_DIR), **kwargs)
 
-    def end_headers(self):
+    def _path_without_base(self):
         path = urlsplit(self.path).path
-        if path.endswith(".html") or path.startswith("/api/"):
+        base = self.server.base_path
+        if base and path.startswith(base + "/"):
+            return path[len(base):]
+        if base and path == base:
+            return "/"
+        return path
+
+    def _route_path(self):
+        path = urlsplit(self.path).path
+        base = self.server.base_path
+        if base and path == base:
+            self.send_response(308)
+            self.send_header("Location", base + "/")
+            self.end_headers()
+            return None
+        if base and not path.startswith(base + "/"):
+            self.send_error(404)
+            return None
+        return self._path_without_base()
+
+    def translate_path(self, path):
+        path = urlsplit(path).path
+        base = self.server.base_path
+        if base and path.startswith(base + "/"):
+            path = path[len(base):]
+        return super().translate_path(path)
+
+    def end_headers(self):
+        path = self._path_without_base()
+        if path == "/" or path.endswith(".html") or path.startswith("/api/"):
             self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
@@ -597,16 +638,13 @@ class WebUIHandler(SimpleHTTPRequestHandler):
     def do_GET(self):
         if not self._request_allowed():
             return
-        path = urlsplit(self.path).path
-        if path == "/":
-            self.send_response(302)
-            self.send_header("Location", "/webserial_config.html")
-            self.end_headers()
+        path = self._route_path()
+        if path is None:
             return
         if path == "/api/webui/status":
             self._send_json(self.server.updater.status())
             return
-        if path in ("/index.html", "/webserial_config.html"):
+        if path in ("/", "/index.html", "/webserial_config.html"):
             self.serve_webui_html()
             return
         if path.startswith("/release-assets/"):
@@ -617,16 +655,13 @@ class WebUIHandler(SimpleHTTPRequestHandler):
     def do_HEAD(self):
         if not self._request_allowed():
             return
-        path = urlsplit(self.path).path
-        if path == "/":
-            self.send_response(302)
-            self.send_header("Location", "/webserial_config.html")
-            self.end_headers()
+        path = self._route_path()
+        if path is None:
             return
         if path == "/api/webui/status":
             self._send_json(self.server.updater.status(), include_body=False)
             return
-        if path in ("/index.html", "/webserial_config.html"):
+        if path in ("/", "/index.html", "/webserial_config.html"):
             self.serve_webui_html(include_body=False)
             return
         super().do_HEAD()
@@ -634,7 +669,9 @@ class WebUIHandler(SimpleHTTPRequestHandler):
     def do_POST(self):
         if not self._request_allowed():
             return
-        path = urlsplit(self.path).path
+        path = self._route_path()
+        if path is None:
+            return
         if path != "/api/webui/settings":
             self.send_error(404)
             return
@@ -712,6 +749,12 @@ def main():
     parser.add_argument("--host", default=os.environ.get("WEBUI_HOST", "127.0.0.1"))
     parser.add_argument("--port", type=int, default=int(os.environ.get("WEBUI_PORT", "8000")))
     parser.add_argument(
+        "--base-path",
+        type=normalize_base_path,
+        default=os.environ.get("WEBUI_BASE_PATH", ""),
+        help="Optional URL prefix such as /webui",
+    )
+    parser.add_argument(
         "--data-dir",
         type=Path,
         default=Path(os.environ.get("WEBUI_DATA_DIR", str(TOOLS_DIR / ".webui-data"))),
@@ -749,11 +792,14 @@ def main():
     except (OSError, ValueError) as error:
         parser.error(str(error))
 
-    server = WebUIHTTPServer((args.host, args.port), updater, allowed_hosts)
+    server = WebUIHTTPServer(
+        (args.host, args.port), updater, allowed_hosts, base_path=args.base_path
+    )
     updater.start()
     display_host = "127.0.0.1" if args.host in ("0.0.0.0", "::") else args.host
+    display_path = f"{server.base_path}/" if server.base_path else "/"
     print(
-        f"Waffle WebUI: http://{display_host}:{args.port}/webserial_config.html "
+        f"Waffle WebUI: http://{display_host}:{args.port}{display_path} "
         f"(channel={updater.status()['channel']}, interval={args.update_interval}s)",
         flush=True,
     )

@@ -68,6 +68,7 @@ class DocumentationTests(unittest.TestCase):
         readme = README.read_text(encoding="utf-8")
         development = DEVELOPMENT.read_text(encoding="utf-8")
         guide = " ".join(USER_GUIDE.read_text(encoding="utf-8").split())
+        container = CONTAINER_GUIDE.read_text(encoding="utf-8")
         self.assertIn("not verified by repository automation", development)
         self.assertIn("esptool-js", development)
         self.assertIn("unpkg", development)
@@ -84,6 +85,13 @@ class DocumentationTests(unittest.TestCase):
         self.assertIn("does not read the flash back", guide)
         self.assertIn("tools/.webui-data", guide)
         self.assertIn("all 33 commands", guide)
+        self.assertIn("visual-guide.md", guide)
+        self.assertIn("ghcr.io/jankyneering/waffle-webui:latest", readme)
+        self.assertIn("docker compose up -d", container)
+        self.assertIn("docker pull ghcr.io/jankyneering/waffle-webui:latest", container)
+        self.assertIn("Portainer", container)
+        self.assertIn("TrueNAS Custom YAML Apps", container)
+        self.assertIn("docker compose version", container)
 
     def test_license_is_unchanged(self):
         self.assertEqual(README.read_text(encoding="utf-8").count(LICENSE_BLOCK), 1)

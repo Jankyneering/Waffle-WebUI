@@ -9,8 +9,10 @@ contains the browser HTML, Python server, Docker/Podman image, and host tests.
   setup, local server, tests, and container builds.
 - [WebUI user guide](docs/user-guide.md) — connection, Live, Settings, Update,
   Debug, backups, safety, and troubleshooting.
-- [Container guide](docker/webui/README.md) — persistent settings, SSH tunnels,
-  HTTPS proxies, volumes, and rootless Podman requirements.
+- [Visual view guide](docs/visual-guide.md) — screenshots rendered directly
+  from the HTML connection view, every tab, and every collapsible card.
+- [Container guide](docker/webui/README.md) — GHCR tags, Compose, Portainer,
+  TrueNAS, Docker CLI, persistent settings, SSH tunnels, and HTTPS proxies.
 
 ## Repository layout
 
@@ -48,7 +50,7 @@ cd Waffle-WebUI
 py -3 tools/serve_webui.py --host 127.0.0.1 --port 8000
 ```
 
-Open <http://127.0.0.1:8000/webserial_config.html>. WebSerial requires HTTPS
+Open <http://127.0.0.1:8000/>. WebSerial requires HTTPS
 or localhost. Close other programs that use the pager before selecting
 **Connect Device**.
 
@@ -59,15 +61,24 @@ WebSerial or USB tests, or pager-hardware tests.
 
 ## Container
 
+Use the prebuilt multi-architecture GHCR image; no source build is needed:
+
 ```bash
-docker build -f docker/webui/Dockerfile -t waffle-webui:dev .
-docker volume create waffle-webui-data
-docker run -d --name waffle-webui --restart unless-stopped -p 127.0.0.1:8000:8000 -v waffle-webui-data:/data --read-only --cap-drop=ALL --security-opt no-new-privileges:true waffle-webui:dev
+curl -fsSL https://raw.githubusercontent.com/Jankyneering/Waffle-WebUI/main/docker-compose.yml -o docker-compose.yml
+docker compose pull
+docker compose up -d
 ```
 
-Replace `docker` with `podman` for Podman. See the
-[development guide](docs/development.md#build-and-run-the-container) for
-platform requirements and Compose.
+Open <http://127.0.0.1:8000/>. `/index.html` and
+`/webserial_config.html` serve the same page. The default publishing address is
+loopback only. See the [container guide](docker/webui/README.md) for the Docker
+CLI command, Portainer and TrueNAS Custom YAML instructions, remote-access
+allowlists, SSH tunnels, and NGINX `/webui` proxy configurations.
+
+The image is `ghcr.io/jankyneering/waffle-webui:latest`. `main`, `dev`,
+`nightly`, version, and commit-SHA tags are also published. Anonymous pulls
+require a public package; private pulls require `docker login ghcr.io` with an
+account that can read the package.
 
 The host server defaults to auto-update **off**. The container defaults to
 **Release**, with checks at startup and every 900 seconds. Release reads this

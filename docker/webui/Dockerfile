@@ -8,6 +8,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     WEBUI_HOST=0.0.0.0 \
     WEBUI_PORT=8000 \
+    WEBUI_BASE_PATH= \
     WEBUI_DATA_DIR=/data \
     WEBUI_CHANNEL=release \
     WEBUI_UPDATE_INTERVAL_SECONDS=900 \
@@ -25,9 +26,9 @@ COPY --chown=waffle:waffle tools/serve_webui.py tools/webserial_config.html ./
 
 USER waffle
 VOLUME ["/data"]
-EXPOSE 8000
+EXPOSE 80 8000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-  CMD python -c "import json,urllib.request; s=json.load(urllib.request.urlopen('http://127.0.0.1:8000/api/webui/status', timeout=3)); assert s['persistent'] or not s['autoUpdate'], 'persistent data directory is not writable'"
+  CMD python -c "import json,os,urllib.request; base=os.environ.get('WEBUI_BASE_PATH','').strip().rstrip('/'); url='http://127.0.0.1:'+os.environ.get('WEBUI_PORT','8000')+base+'/api/webui/status'; s=json.load(urllib.request.urlopen(url, timeout=3)); assert s['persistent'] or not s['autoUpdate'], 'persistent data directory is not writable'"
 
 ENTRYPOINT ["python", "/app/serve_webui.py"]

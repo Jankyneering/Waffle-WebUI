@@ -1,0 +1,147 @@
+{
+  "format": "waffle-webui-visual-guide",
+  "version": 1,
+  "source": "tools/webserial_config.html",
+  "source_sha256": "30f37a398656729c96da593e0c9dc632c6c61a92f51a4b7bf4b5ce32dbd4bd1e",
+  "renderer": "tools/render_visual_guide.py",
+  "renderer_sha256": "3fa88fa49cc832cda774c4375f78919ce6a304adbfa71a66b6c74525505d6b44",
+  "renderer_playwright_version": "1.66.1",
+  "fixture_version": 1,
+  "viewport": {
+    "width": 1100,
+    "height": 900
+  },
+  "views": [
+    {
+      "id": "connection",
+      "kind": "connection",
+      "title": "Connection",
+      "selector": ".container",
+      "image": "webui/connection.png"
+    },
+    {
+      "id": "tab-live",
+      "kind": "tab",
+      "title": "📺 Live",
+      "selector": "#configPanel",
+      "image": "webui/tab-live.png",
+      "tab": "live"
+    },
+    {
+      "id": "tab-settings",
+      "kind": "tab",
+      "title": "⚙️ Settings",
+      "selector": "#configPanel",
+      "image": "webui/tab-settings.png",
+      "tab": "settings"
+    },
+    {
+      "id": "tab-update",
+      "kind": "tab",
+      "title": "🔄 Update",
+      "selector": "#configPanel",
+      "image": "webui/tab-update.png",
+      "tab": "update"
+    },
+    {
+      "id": "tab-console",
+      "kind": "tab",
+      "title": "🐛 Debug",
+      "selector": "#configPanel",
+      "image": "webui/tab-console.png",
+      "tab": "console"
+    },
+    {
+      "id": "details-timeSettingsCard",
+      "kind": "details",
+      "title": "🕒 Time settings",
+      "selector": "#timeSettingsCard",
+      "image": "webui/details-timeSettingsCard.png",
+      "tab": "settings"
+    },
+    {
+      "id": "details-wifiHandoverCard",
+      "kind": "details",
+      "title": "📡 WiFi / DAPNET / ntfy",
+      "selector": "#wifiHandoverCard",
+      "image": "webui/details-wifiHandoverCard.png",
+      "tab": "settings"
+    },
+    {
+      "id": "details-pocsagAddressesCard",
+      "kind": "details",
+      "title": "POCSAG Addresses (RICs)",
+      "selector": "#pocsagAddressesCard",
+      "image": "webui/details-pocsagAddressesCard.png",
+      "tab": "settings"
+    },
+    {
+      "id": "details-notificationsCard",
+      "kind": "details",
+      "title": "🔔 RIC notification editor",
+      "selector": "#notificationsCard",
+      "image": "webui/details-notificationsCard.png",
+      "tab": "settings"
+    },
+    {
+      "id": "details-localFilesFallback",
+      "kind": "details",
+      "title": "Emergency local file fallback",
+      "selector": "#localFilesFallback",
+      "image": "webui/details-localFilesFallback.png",
+      "tab": "update"
+    }
+  ],
+  "images": {
+    "webui/connection.png": {
+      "sha256": "c98fc0b9f0aa8a55fc60d21d65bed97536f17f19a0c73bc077a7253ad863ab7a",
+      "width": 900,
+      "height": 210
+    },
+    "webui/tab-live.png": {
+      "sha256": "09571883cb9a5d4f5188e797baa5055f12279eada39645a3d743516690b84e0f",
+      "width": 900,
+      "height": 526
+    },
+    "webui/tab-settings.png": {
+      "sha256": "006ecdba7642a6d89ca102538f2dff21ec590b4ad5d596c93cad75a8cc8799f6",
+      "width": 900,
+      "height": 1228
+    },
+    "webui/tab-update.png": {
+      "sha256": "d7789d3adbdf7e77451b6761fa092d2a57c7a5d44b819df7fd1df25750d4d981",
+      "width": 900,
+      "height": 1518
+    },
+    "webui/tab-console.png": {
+      "sha256": "4adee4de6a1999bb5452aca90e82938bac8c2d60fb23d02b654292aed9ce98c7",
+      "width": 900,
+      "height": 835
+    },
+    "webui/details-timeSettingsCard.png": {
+      "sha256": "9dfafce4e723464a2d7485c03bf119b895c164dcce4a2fe338c49d887e4d31bb",
+      "width": 900,
+      "height": 478
+    },
+    "webui/details-wifiHandoverCard.png": {
+      "sha256": "89348756a7cce45d9474ccc0bd4ab3e361156126e6fba139c853b5546b838775",
+      "width": 900,
+      "height": 1871
+    },
+    "webui/details-pocsagAddressesCard.png": {
+      "sha256": "d6c907b6f897bd9044798030b268049fce5a578db265d1946b500f00e4cfcf87",
+      "width": 900,
+      "height": 1337
+    },
+    "webui/details-notificationsCard.png": {
+      "sha256": "b6426fe58ad00a32e0139b0ace3909934eaf71088560bbe95ead90e171967634",
+      "width": 900,
+      "height": 841
+    },
+    "webui/details-localFilesFallback.png": {
+      "sha256": "d06e173ca8981909a18c95c89df3aa84b4783ff3b787a00ad25cce3704d83ef2",
+      "width": 900,
+      "height": 246
+    }
+  }
+}

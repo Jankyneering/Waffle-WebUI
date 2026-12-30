@@ -2872,7 +2872,7 @@
         async function fetchReleaseAsset(release, asset) {
             const urls = [];
             if (typeof location !== 'undefined' && (location.protocol === 'http:' || location.protocol === 'https:')) {
-                urls.push(`${location.origin}/release-assets/${encodeURIComponent(release.tag_name)}/${encodeURIComponent(asset.name)}`);
+                urls.push(`release-assets/${encodeURIComponent(release.tag_name)}/${encodeURIComponent(asset.name)}`);
             }
             urls.push(asset.browser_download_url);
             let lastError = null;
@@ -3514,7 +3514,7 @@
         async function refreshWebuiUpdateStatus(showErrors = false) {
             const requestSerial = ++webuiUpdateRequestSerial;
             try {
-                const response = await fetch('/api/webui/status', {
+                const response = await fetch('api/webui/status', {
                     cache: 'no-store',
                     headers: { 'Accept': 'application/json' }
                 });
@@ -3538,7 +3538,7 @@
             const requestSerial = ++webuiUpdateRequestSerial;
             button.disabled = true;
             try {
-                const response = await fetch('/api/webui/settings', {
+                const response = await fetch('api/webui/settings', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
