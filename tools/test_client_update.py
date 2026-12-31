@@ -21,6 +21,80 @@ UPDATED_HTML = HTML.replace(
 assert UPDATED_HTML != HTML
 
 
+def verify_handoff_controls(page):
+    result = page.evaluate(
+        """() => {
+            const loadCases = [
+                [{}, 'rf_only', 600, true],
+                [{WIFI_ENABLED: false}, 'rf_only', 600, true],
+                [{WIFI_ENABLED: true}, 'wifi_rf', 600, true],
+                [{WIFI_RF_MODE: 'auto', WIFI_RF_HANDOFF_TIMEOUT_SEC: 30, WIFI_ENABLED: false}, 'auto', 30, false],
+                [{WIFI_RF_MODE: 'wifi_only', WIFI_RF_HANDOFF_TIMEOUT_SEC: 86400, WIFI_ENABLED: false}, 'wifi_only', 86400, true],
+                [{WIFI_RF_MODE: 'auto', WIFI_RF_HANDOFF_TIMEOUT_SEC: 0}, 'auto', 0, false]
+            ];
+            const loaded = loadCases.map(([config]) => {
+                applyHandoffConfigToForm(config);
+                return {
+                    mode: $('wifiRfMode').value,
+                    timeout: Number($('wifiRfHandoffTimeoutSec').value),
+                    disabled: $('wifiRfHandoffTimeoutSec').disabled
+                };
+            });
+            const uploads = {};
+            for (const mode of WIFI_RF_MODES) {
+                $('wifiRfMode').value = mode;
+                $('wifiRfHandoffTimeoutSec').value = '600';
+                uploads[mode] = handoffUploadSettings();
+            }
+            const boundaries = [30, 86400].map(value => {
+                $('wifiRfMode').value = 'auto';
+                $('wifiRfHandoffTimeoutSec').value = String(value);
+                return handoffUploadSettings().handoffTimeoutSec;
+            });
+            const invalidRejected = ['', ' ', '29', '86401', '30.5', 'Infinity'].map(value => {
+                $('wifiRfHandoffTimeoutSec').value = value;
+                try {
+                    handoffUploadSettings();
+                    return false;
+                } catch (error) {
+                    return true;
+                }
+            });
+            $('wifiRfMode').value = 'not-a-mode';
+            let invalidModeRejected = false;
+            try {
+                handoffUploadSettings();
+            } catch (error) {
+                invalidModeRejected = true;
+            }
+            setHandoffFirmwareWarning(true);
+            const warningShown = $('wifiRfFirmwareWarning').style.display === 'block' &&
+                $('wifiRfFirmwareWarning').textContent.includes('older firmware');
+            setHandoffFirmwareWarning(false);
+            const warningHidden = $('wifiRfFirmwareWarning').style.display === 'none';
+            return {loaded, uploads, boundaries, invalidRejected, invalidModeRejected, warningShown, warningHidden};
+        }"""
+    )
+    assert result["loaded"] == [
+        {"mode": "rf_only", "timeout": 600, "disabled": True},
+        {"mode": "rf_only", "timeout": 600, "disabled": True},
+        {"mode": "wifi_rf", "timeout": 600, "disabled": True},
+        {"mode": "auto", "timeout": 30, "disabled": False},
+        {"mode": "wifi_only", "timeout": 86400, "disabled": True},
+        {"mode": "auto", "timeout": 0, "disabled": False},
+    ], result["loaded"]
+    assert result["uploads"] == {
+        "auto": {"mode": "auto", "handoffTimeoutSec": 600, "enabled": True},
+        "wifi_rf": {"mode": "wifi_rf", "handoffTimeoutSec": 600, "enabled": True},
+        "wifi_only": {"mode": "wifi_only", "handoffTimeoutSec": 600, "enabled": True},
+        "rf_only": {"mode": "rf_only", "handoffTimeoutSec": 600, "enabled": False},
+    }, result["uploads"]
+    assert result["boundaries"] == [30, 86400]
+    assert all(result["invalidRejected"]), result["invalidRejected"]
+    assert result["invalidModeRejected"]
+    assert result["warningShown"] and result["warningHidden"]
+
+
 def main():
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
@@ -94,6 +168,7 @@ def main():
 
                 page.goto(base, wait_until="load")
                 assert page.title() == ORIGINAL_TITLE, page.title()
+                verify_handoff_controls(page)
                 page.eval_on_selector("#webuiAutoUpdateCard", "element => element.open = true")
                 page.click("#btnWebuiUpdate")
                 page.wait_for_function(
@@ -180,8 +255,9 @@ def main():
                 process.wait()
 
     print(
-        "PASS: client update, persistent cache, rate limit, container restore, "
-        "invalid-download rejection, Web Serial, base path, and zero container writes"
+        "PASS: handoff controls, client update, persistent cache, rate limit, "
+        "container restore, invalid-download rejection, Web Serial, base path, "
+        "and zero container writes"
     )
 
 

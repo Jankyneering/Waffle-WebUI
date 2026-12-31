@@ -11,6 +11,8 @@ Coverage includes:
 
 - WebUI raw commands, firmware release filtering, manifest validation, and
   deferred logger writes.
+- Handoff mode controls, legacy `WIFI_ENABLED` fallback, timeout editing and
+  validation, derived `WIFI_BEGIN` payloads, and missing-mode firmware warnings.
 - Simulator RIC validation and distinct pre-flash hash checking and
   write-completion logging.
 - Separation between `Jankyneering/Waffle-WebUI` HTML updates and

@@ -104,6 +104,51 @@ class WebUiHtmlTests(unittest.TestCase):
         self.assertIn("RF-learned names expire when the RSSI bars decay", self.html)
         self.assertIn("WiFi-learned names expire on WiFi disconnect or AP loss.", self.html)
 
+    def test_handoff_controls_and_legacy_config_fallback(self):
+        for element_id in ("wifiRfMode", "wifiRfHandoffTimeoutSec", "wifiRfModeHelp"):
+            self.assertEqual(self.html.count(f'id="{element_id}"'), 1)
+        self.assertNotIn('id="wifiEnabled"', self.html)
+        for mode in ("auto", "wifi_rf", "wifi_only", "rf_only"):
+            self.assertIn(f'<option value="{mode}"', self.html)
+        self.assertIn(
+            'id="wifiRfHandoffTimeoutSec" value="600" min="30" max="86400" step="1"',
+            self.html,
+        )
+        loader = self.html.split("function applyHandoffConfigToForm(config) {", 1)[1].split(
+            "function handoffUploadSettings()", 1
+        )[0]
+        self.assertIn("config.WIFI_ENABLED === true ? 'wifi_rf' : 'rf_only'", loader)
+        self.assertIn("config.WIFI_RF_HANDOFF_TIMEOUT_SEC ?? 600", loader)
+        self.assertIn("$('wifiRfHandoffTimeoutSec').disabled = mode !== 'auto'", self.html)
+        self.assertIn("setHandoffFirmwareWarning(config.WIFI_RF_MODE === undefined)", self.html)
+        self.assertIn("those selections degrade to WiFi + RF on older firmware", self.html)
+
+    def test_handoff_upload_validation_and_payload(self):
+        validator = self.html.split("function handoffUploadSettings() {", 1)[1].split(
+            "function applyConfigToForm(config)", 1
+        )[0]
+        for source in (
+            "timeoutRaw === ''",
+            "!Number.isInteger(handoffTimeoutSec)",
+            "handoffTimeoutSec < 30",
+            "handoffTimeoutSec > 86400",
+            "enabled: mode !== 'rf_only'",
+        ):
+            self.assertIn(source, validator)
+        self.assertLess(
+            self.html.index("const handoffUpload = handoffUploadSettings();"),
+            self.html.index("await send('CONFIG_BEGIN '"),
+        )
+        header = self.html.split("await send('WIFI_BEGIN ' + JSON.stringify({", 1)[1].split(
+            "}), 'OK:WIFI_BEGIN');", 1
+        )[0]
+        for source in (
+            "mode: handoffUpload.mode",
+            "handoffTimeoutSec: handoffUpload.handoffTimeoutSec",
+            "enabled: handoffUpload.enabled",
+        ):
+            self.assertIn(source, header)
+
     def test_tx_controls_are_absent(self):
         for identifier in (
             "POCSAG_TX",

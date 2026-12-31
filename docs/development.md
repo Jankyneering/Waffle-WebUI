@@ -113,9 +113,12 @@ Only one program can own the serial port at a time.
 | Linux | `python3 tests/host/run_tests.py` |
 | Windows PowerShell | `py -3 tests/host/run_tests.py` |
 
-The tests cover the HTML controls, updater, persistence, failure recovery,
-HTTP API, security checks, and static container configuration. They do not
-replace container, browser, WebSerial, or pager-hardware tests.
+The tests cover the HTML controls, including handoff mode selection, legacy
+configuration fallback, timeout validation, and `WIFI_BEGIN` payloads, plus the
+updater, persistence, failure recovery, HTTP API, security checks, and static
+container configuration. They do not replace container, browser, WebSerial, or
+pager-hardware tests. Auto handoff and RF sleep/wake hardware verification is
+still pending.
 
 ## Run the prebuilt container
 
@@ -233,7 +236,8 @@ same-origin frame renders that copy and retains Web Serial access. The action
 is limited to once per minute and makes no container settings request. **Use
 container version** clears the browser copy. The browser regression test mocks
 GitHub and checks updates, reloads, rate limiting, restore, invalid HTML, Web
-Serial, and the `/webui` base path.
+Serial, and the `/webui` base path. It also checks handoff configuration
+loading, validation, upload payloads, and firmware-warning behavior.
 
 Firmware release channels are independent. Firmware manifests and assets stay
 in [`Waffle_sw`](https://github.com/Jankyneering/Waffle_sw).

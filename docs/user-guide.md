@@ -130,6 +130,45 @@ disconnect or AP loss. The name is not saved in SPIFFS.
 
 ![Repeater name sync settings](webui/details-repeaterSettingsCard.png)
 
+### RF/WiFi mode and Auto handoff
+
+The **WiFi / DAPNET / ntfy** card has a four-mode **RF / WiFi mode** selector:
+
+| Selection | Behavior |
+|-----------|----------|
+| **Auto (RF + delayed WiFi)** | Keep RF receiving; enable runtime WiFi after the no-RF timeout, then disable it and restart the full timer when a valid RF message arrives |
+| **WiFi + RF** | Enable WiFi and RF reception |
+| **WiFi only (RF asleep)** | Enable WiFi and sleep the RF receiver |
+| **RF only (WiFi off)** | Enable RF reception and disable WiFi |
+
+Auto starts a full no-RF timer at boot or when the mode is applied. It enables
+runtime WiFi at the exact timeout. Any valid decoded RF POCSAG message disables
+runtime WiFi and resets the full timer. Carrier noise, RSSI alone, and `SIM_MSG`
+do not count as RF activity. Auto runtime transitions do not write flash.
+There are no priority variants because the firmware does not arbitrate or
+deduplicate messages across RF and WiFi transports.
+
+**Auto handoff timeout** defaults to 600 seconds and accepts only whole numbers
+from 30 through 86400 seconds. The WebUI disables timeout editing outside Auto.
+**Write to Device** validates the mode and timeout before upload, then sends
+`mode`, `handoffTimeoutSec`, and derived `enabled` in `WIFI_BEGIN`. Derived
+`enabled` is `true` for Auto, WiFi + RF, and WiFi only, and `false` for RF only.
+A supplied mode takes precedence over legacy `enabled` on the pager.
+
+Old backups without `WIFI_RF_MODE` load through the legacy fallback:
+`WIFI_ENABLED=true` selects WiFi + RF, and `false` selects RF only. A missing
+timeout loads as 600 seconds. A fresh `CONFIG_GET` that lacks `WIFI_RF_MODE`
+displays a firmware-compatibility warning. Older firmware ignores the new keys;
+Auto and WiFi only degrade to legacy WiFi + RF because that firmware cannot
+sleep RF.
+
+DAPNET, ntfy, and NTP operate only while runtime WiFi is enabled. Blocking scan,
+connect, HTTP, or NTP operations can delay the physical disconnect. Late push
+messages are ignored after runtime WiFi is disabled. On the pager, **Settings →
+WiFi** cycles through Auto, WiFi+RF, WiFi only, and RF only when OK is pressed.
+The row shows the configured mode; the status icon shows live runtime WiFi.
+Auto handoff and RF sleep/wake hardware verification is still pending.
+
 ### WiFi, DAPNET, and ntfy
 
 Configure up to 32 known WiFi networks, the DAPNET account, and the ntfy
