@@ -90,6 +90,20 @@ class WebUiHtmlTests(unittest.TestCase):
         self.assertIn("updateLog('Flash write complete. Resetting device…')", self.html)
         self.assertNotIn("Flash write and verification complete", self.html)
 
+    def test_repeater_name_sync_control_and_upload(self):
+        self.assertEqual(self.html.count('id="repeaterNameSyncRic"'), 1)
+        self.assertIn('id="repeaterNameSyncRic" value="8" min="0" max="2097151"', self.html)
+        self.assertIn("config.REPEATER_NAME_SYNC_RIC ?? 8", self.html)
+        self.assertIn("const repeaterNameSyncRicRaw = $('repeaterNameSyncRic').value.trim()", self.html)
+        self.assertIn("const repeaterNameSyncRic = Number(repeaterNameSyncRicRaw)", self.html)
+        self.assertIn("repeaterNameSyncRicRaw === ''", self.html)
+        self.assertIn("!Number.isInteger(repeaterNameSyncRic)", self.html)
+        header = self.html.split("await send('CONFIG_BEGIN ' + JSON.stringify({", 1)[1].split("}), 'OK:BEGIN');", 1)[0]
+        self.assertIn("REPEATER_NAME_SYNC_RIC: repeaterNameSyncRic", header)
+        self.assertIn("They are not stored and do not trigger notifications or wake the display.", self.html)
+        self.assertIn("RF-learned names expire when the RSSI bars decay", self.html)
+        self.assertIn("WiFi-learned names expire on WiFi disconnect or AP loss.", self.html)
+
     def test_tx_controls_are_absent(self):
         for identifier in (
             "POCSAG_TX",
