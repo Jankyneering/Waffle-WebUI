@@ -156,13 +156,14 @@ def discover_views(page):
                 id: button.dataset.tab,
                 title: button.textContent.trim().replace(/\\s+/g, ' ')
             })),
-            details: Array.from(document.querySelectorAll('.tab-panel')).flatMap(panel =>
-                Array.from(panel.querySelectorAll('details.card')).map(detail => ({
+            details: Array.from(document.querySelectorAll('details.card')).map(detail => {
+                const panel = detail.closest('.tab-panel');
+                return {
                     id: detail.id,
-                    tab: panel.id.replace(/^tab-/, ''),
+                    tab: panel ? panel.id.replace(/^tab-/, '') : 'page',
                     title: detail.querySelector('summary').textContent.trim().replace(/\\s+/g, ' ')
-                }))
-            )
+                };
+            })
         })"""
     )
     if not views["tabs"]:
@@ -264,7 +265,7 @@ def render(output):
                 )
                 page.click("#btnOpenUpdate")
                 page.wait_for_function("currentManifest !== null", timeout=10000)
-                page.wait_for_function("!document.getElementById('webuiAutoUpdateCard').hidden")
+                page.wait_for_selector("#webuiAutoUpdateCard")
                 discovered = discover_views(page)
 
                 for tab in discovered["tabs"]:
@@ -280,7 +281,8 @@ def render(output):
                     )
 
                 for detail in discovered["details"]:
-                    page.click(f".tab-btn[data-tab='{detail['tab']}']")
+                    if detail["tab"] != "page":
+                        page.click(f".tab-btn[data-tab='{detail['tab']}']")
                     page.eval_on_selector_all(
                         ".tab-panel.active details",
                         "elements => elements.forEach(element => element.open = false)",
@@ -355,6 +357,11 @@ def guide_markdown(manifest):
                 continue
             lines.extend([f"### {title}", ""])
             for view in tab_details:
+                lines.extend([f"#### {view['title']}", "", f"![{view['title']}]({view['image']})", ""])
+        page_details = [item for item in details if item.get("tab") == "page"]
+        if page_details:
+            lines.extend(["### Page footer", ""])
+            for view in page_details:
                 lines.extend([f"#### {view['title']}", "", f"![{view['title']}]({view['image']})", ""])
     return "\n".join(lines).rstrip() + "\n"
 

@@ -33,8 +33,8 @@ must be configured separately.
 - **Nightly** downloads it from `dev` in `Jankyneering/Waffle-WebUI`.
 - **Disabled** stops future checks but keeps the currently active HTML.
 - The default is Release, with a check at startup and every **900 seconds**.
-- The Update tab's **WebUI auto-update** card changes the channel and triggers an
-  immediate check. The setting applies to the whole container, not just one browser.
+- `WEBUI_CHANNEL` supplies the default scheduled channel. The old browser settings
+  write is disabled and returns HTTP 405; it cannot trigger an immediate check.
 - Settings and the active HTML persist in `/data`. A saved setting takes precedence
   over `WEBUI_CHANNEL` when a container is recreated with the same volume.
 - Downloads use ETag/Last-Modified validators when available. New HTML is UTF-8
@@ -47,6 +47,12 @@ must be configured separately.
   available as a fallback without trusting stale metadata.
 - Startup checks that `/data` is writable. An existing volume with incorrect
   ownership fails loudly instead of appearing healthy with non-persistent settings.
+
+The **Update WebUI** card at the bottom of the page is a separate browser-only
+mechanism. It downloads HTML directly from GitHub into local storage, renders it
+in a same-origin frame with Web Serial access, and never calls the container
+updater. Actions are limited to one per minute. **Use container version** clears
+the browser copy. Other users and the container's scheduled channel are unchanged.
 
 Only the HTML auto-updates. Changes to `serve_webui.py`, the Dockerfile, or other
 image contents require building and recreating the image. Firmware releases and
@@ -72,11 +78,12 @@ Anonymous pulls require a public GHCR package. If access is denied, sign in with
 package maintainer to make it public.
 
 Pulling a new image and updating the WebUI HTML are separate operations. The
-container's **Release/Nightly/Disabled** setting updates only the HTML in
-`/data`. Pull and recreate the container when you want a new Python server or
-image filesystem. A version or commit-SHA image tag identifies the image
-filesystem; it does not freeze the served HTML while auto-update is enabled.
-Select **Disabled** when you need fixed HTML as well as a fixed image.
+scheduled **Release/Nightly/Disabled** channel updates only the HTML in `/data`.
+Pull and recreate the container when you want a new Python server or image
+filesystem. A version or commit-SHA image tag identifies the image filesystem;
+it does not freeze the served HTML while scheduled auto-update is enabled. Set
+`WEBUI_CHANNEL=off` and remove any saved `settings.json` override when you need
+fixed HTML as well as a fixed image.
 
 ## Run with Docker Compose (recommended)
 
@@ -252,12 +259,12 @@ WEBUI_ALLOWED_HOSTS: "127.0.0.1,localhost,::1,waffle.example.com"
 ```
 
 The GET, HEAD, and POST handlers check Host and Origin headers to reduce
-DNS-rebinding and cross-site settings-write risk. A proxy must preserve the
-public Host or set it explicitly to one of the allowed names.
+DNS-rebinding and cross-site request risk. The settings POST returns 405. A proxy
+must preserve the public Host or set it explicitly to one of the allowed names.
 
-The server and its settings API are unauthenticated. Keep the default localhost
-publishing, or put the container behind a trusted, authenticated HTTPS proxy.
-Do not expose plain HTTP directly to an untrusted network.
+The server and its read/status APIs are unauthenticated. Keep the default
+localhost publishing, or put the container behind a trusted, authenticated HTTPS
+proxy. Do not expose plain HTTP directly to an untrusted network.
 
 ### NGINX reverse proxy and `/webui`
 
@@ -401,7 +408,7 @@ Python bytecode, firmware sources, and other repository files are not included.
 
 ## Host development
 
-The server defaults to auto-update off for host development:
+The server defaults to scheduled auto-update off for host development:
 
 ```bash
 python3 tools/serve_webui.py --port 8000

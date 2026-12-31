@@ -21,8 +21,8 @@ pager.
   even if opening the message file for truncation fails.
 - **Factory recovery** and **Erase Entire Flash** erase the full 4 MB flash.
   Read the warnings before you continue.
-- The settings API is not authenticated. Use localhost, an SSH tunnel, or a
-  trusted HTTPS reverse proxy.
+- The server APIs are not authenticated. WebUI settings writes are disabled and
+  return 405. Use localhost, an SSH tunnel, or a trusted HTTPS reverse proxy.
 
 ## Open the WebUI
 
@@ -200,27 +200,38 @@ inspect the pager before you retry.
 
 ![Update tab rendered from the HTML](webui/tab-update.png)
 
-### WebUI auto-update
+### Browser-only WebUI update (page footer)
 
-This card is available when the page is served by the provided server. It
-controls only the WebUI HTML:
+The **Update WebUI** card is at the very bottom of the page, outside all tabs.
+It controls only the copy in this browser:
 
-- **Release — main** downloads HTML from `Waffle-WebUI/main`.
-- **Nightly — dev** downloads HTML from `Waffle-WebUI/dev`.
-- **Disabled** stops future checks.
+- **Release — main** downloads HTML directly from `Waffle-WebUI/main` on GitHub.
+- **Nightly — dev** downloads HTML directly from `Waffle-WebUI/dev` on GitHub.
+- **Update WebUI** validates the download and saves it in this browser's local
+  storage. A same-origin frame renders it with Web Serial access.
+- **Use container version** clears the saved browser copy and reloads the page
+  from the container.
 
-**Save & check now** stores the selection and starts a check. The setting is
-server-wide and shared by all users of that server. On a host server, it
-persists in `tools/.webui-data` by default. Set `WEBUI_DATA_DIR` or
-`--data-dir` to override that path. In the container, it persists in `/data`.
-The container checks at startup and every 900 seconds by default.
+The browser copy survives reloads until you clear it or clear the site's browser
+data. Update actions are limited to one per minute. They do not call the
+container updater, write container files, change other users' pages, or select a
+firmware release. Downloads require access to `raw.githubusercontent.com` and
+available browser storage.
 
-The auto-updater downloads only committed HTML from the selected branch. A
-local image build includes the current local files. Rebuild and recreate the
-image after local HTML, server, or image changes. Reload the browser to use
-newly downloaded HTML.
+![Browser-only WebUI update card](webui/details-webuiAutoUpdateCard.png)
 
-This setting does not select a firmware release.
+### Scheduled container HTML updates
+
+Scheduled container updates are independent of the footer controls. The host
+server defaults to **off**; the container defaults to **Release**, with checks at
+startup and every 900 seconds. `WEBUI_CHANNEL` supplies the default channel, and
+an existing `settings.json` takes precedence. The old HTTP settings write is
+disabled and returns 405, so a browser request cannot start a container check.
+
+On a host server, updater data persists in `tools/.webui-data` by default. Set
+`WEBUI_DATA_DIR` or `--data-dir` to override that path. In the container, data
+persists in `/data`. Scheduled updates download only committed HTML. Rebuild and
+recreate the image after local HTML, server, or image changes.
 
 ### Firmware update
 
@@ -315,6 +326,6 @@ saved with **Write to Device**.
 | No `PONG` | Wait for boot to finish. Disconnect and reconnect. Close other serial programs. |
 | The port is busy | Close PlatformIO Monitor, esptool, serial terminals, and other browser tabs. |
 | The page is unreachable | Check the Python/container process and the URL. For a remote server, check the SSH tunnel or reverse proxy. |
-| The auto-update card is hidden | Serve the page with the provided server. The card uses the relative URL `api/webui/status`. |
-| An update fails | Read the update log. Check the selected release, manifest, image hash, cable, and power. Reconnect before retrying. |
+| A browser WebUI update fails | Check access to `raw.githubusercontent.com`, browser storage, and the one-minute wait. The container copy is unchanged. |
+| A firmware update fails | Read the update log. Check the selected release, manifest, image hash, cable, and power. Reconnect before retrying. |
 | Settings do not change | Select **Actions → Write to Device** and check the console for an acknowledgement or error. |

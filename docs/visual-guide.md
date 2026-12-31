@@ -8,7 +8,7 @@ Release details are fixed demonstration fixtures. No serial, flash, erase, or
 settings-write buttons are clicked. Only Firmware Update / Recovery, tab, and
 collapsible-card navigation controls are used to select the views.
 
-HTML SHA-256: `ad3ce82391226c99ccc74356d0ebab68e131168899b72526b3c889b8d5ba0651`.
+HTML SHA-256: `37c4c64f23c926a482d489984d2db60fe2120f5181c5b42b053686551aec0c3d`.
 
 Regenerate with `python3 tools/render_visual_guide.py`. See the
 [development guide](development.md#render-the-visual-guide) for the one-time
@@ -66,3 +66,9 @@ instructions and safety warnings.
 #### Emergency local file fallback
 
 ![Emergency local file fallback](webui/details-localFilesFallback.png)
+
+### Page footer
+
+#### 🌐 Update WebUI (this browser only)
+
+![🌐 Update WebUI (this browser only)](webui/details-webuiAutoUpdateCard.png)

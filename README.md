@@ -80,16 +80,21 @@ The image is `ghcr.io/jankyneering/waffle-webui:latest`. `main`, `dev`,
 require a public package; private pulls require `docker login ghcr.io` with an
 account that can read the package.
 
-The host server defaults to auto-update **off**. The container defaults to
-**Release**, with checks at startup and every 900 seconds. Release reads this
-repository's `main`; Nightly reads `dev`; Disabled stops checks. On a host
-server, settings persist in `tools/.webui-data` by default. Set
-`WEBUI_DATA_DIR` or `--data-dir` to override that path. In the container,
-settings persist in `/data`.
+The host server defaults to scheduled auto-update **off**. The container defaults
+to **Release**, with checks at startup and every 900 seconds. Release reads this
+repository's `main`; Nightly reads `dev`; Disabled stops checks. Configure the
+default with `WEBUI_CHANNEL` (an existing `settings.json` takes precedence); the
+old browser settings write is disabled and returns HTTP 405. On a host server, data persists in `tools/.webui-data` by default. Set
+`WEBUI_DATA_DIR` or `--data-dir` to override that path. In the container, data
+persists in `/data`.
 
-Only HTML auto-updates from the selected GitHub branch. A local image build
-includes the current local files. Firmware releases remain in `Waffle_sw`.
-Rebuild and recreate the image after local HTML, server, or image changes.
+The **Update WebUI** card at the bottom of the page is separate. It downloads
+HTML directly from GitHub into this browser's local storage, never calls the
+container updater, and is limited to one action per minute. **Use container
+version** clears the browser copy. Scheduled container updates affect only HTML;
+a local image build includes the current local files. Firmware releases remain
+in `Waffle_sw`. Rebuild and recreate the image after local HTML, server, or image
+changes.
 
 ## License
 
