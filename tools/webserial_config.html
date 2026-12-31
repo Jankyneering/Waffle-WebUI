@@ -1,6 +1,52 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <script>
+        // Host an optional browser-only copy without running two initializers.
+        // The frame is same-origin and explicitly retains Web Serial access.
+        (function () {
+            const frameId = 'waffleWebuiBrowserFrame';
+            if (window.frameElement && window.frameElement.id === frameId) {
+                window.__waffleWebuiBrowserCopy = true;
+                return;
+            }
+            if (window.__waffleWebuiSkipMain) return;
+            try {
+                localStorage.setItem('waffleWebuiContainerUrl', location.href);
+                const html = localStorage.getItem('waffleWebuiBrowserHtml');
+                if (!html) return;
+                const valid = new TextEncoder().encode(html).length <= 2097152 &&
+                    html.toLowerCase().includes('<html') &&
+                    html.toLowerCase().includes('</html>') &&
+                    html.includes('id="btnConnect"') &&
+                    html.includes('id="configPanel"') &&
+                    html.toLowerCase().includes('serial');
+                if (!valid) {
+                    localStorage.removeItem('waffleWebuiBrowserHtml');
+                    localStorage.removeItem('waffleWebuiBrowserMeta');
+                    return;
+                }
+                window.__waffleWebuiSkipMain = true;
+                window.__waffleWebuiBrowserCopy = true;
+                window.addEventListener('DOMContentLoaded', function () {
+                    const frame = document.createElement('iframe');
+                    frame.id = frameId;
+                    frame.allow = 'serial';
+                    frame.title = 'Waffle WebUI browser copy';
+                    frame.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;background:#1a1a2e;';
+                    frame.addEventListener('load', function () {
+                        try { document.title = frame.contentDocument.title; } catch (error) {}
+                    });
+                    frame.srcdoc = html;
+                    document.body.innerHTML = '';
+                    document.body.style.cssText = 'margin:0;padding:0;overflow:hidden;';
+                    document.body.appendChild(frame);
+                }, { once: true });
+            } catch (error) {
+                console.warn('Browser WebUI copy could not be loaded', error);
+            }
+        })();
+    </script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Waffle POCSAG - Configuration Tool</title>
@@ -14,6 +60,7 @@
             padding: 20px;
         }
         .container { max-width: 900px; margin: 0 auto; }
+        #webuiUpdateFooter { max-width: 900px; margin: 0 auto; }
         h1 { color: #ffd700; margin-bottom: 4px; font-size: 1.8em; }
         .subtitle { color: #888; margin-bottom: 24px; font-size: 0.9em; }
         .card {
@@ -754,27 +801,6 @@
 
             <!-- === UPDATE TAB === -->
             <div id="tab-update" class="tab-panel">
-                <div class="card" id="webuiAutoUpdateCard" hidden>
-                    <h2>🌐 WebUI auto-update</h2>
-                    <p style="color:#aaa;font-size:0.85em;">
-                        Download the WebUI HTML from the selected branch. This container-wide setting is shared by all users and is independent of the firmware release channel below.
-                    </p>
-                    <form id="webuiUpdateForm" style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin:10px 0;">
-                        <div>
-                            <label for="webuiUpdateChannel">WebUI source</label>
-                            <select id="webuiUpdateChannel">
-                                <option value="release">Release — main</option>
-                                <option value="nightly">Nightly — dev</option>
-                                <option value="off">Disabled</option>
-                            </select>
-                        </div>
-                        <button type="submit" class="primary" id="btnWebuiUpdateSave">Save &amp; check now</button>
-                        <button type="button" id="btnWebuiUpdateRefresh">Refresh status</button>
-                    </form>
-                    <div id="webuiUpdateStatus" style="color:#888;font-size:0.85em;margin-top:8px;">Loading updater status…</div>
-                    <div id="webuiUpdateDetails" style="color:#888;font-size:0.78em;margin-top:8px;white-space:pre-wrap;overflow-wrap:anywhere;"></div>
-                </div>
-
                 <div class="card">
                     <h2>🔄 Firmware Update</h2>
                     <p style="color:#aaa;font-size:0.85em;">
@@ -981,6 +1007,32 @@
                 </div>
             </div>
         </div>
+    </div>
+
+    <div id="webuiUpdateFooter">
+        <details class="card" id="webuiAutoUpdateCard">
+            <summary>🌐 Update WebUI (this browser only)</summary>
+            <p style="color:#aaa;font-size:0.85em;">
+                Download committed HTML directly from GitHub and save it in this browser.
+                This does not call the container updater, change container files, or affect other users.
+            </p>
+            <form id="webuiUpdateForm" style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin:10px 0;">
+                <div>
+                    <label for="webuiUpdateChannel">Browser copy source</label>
+                    <select id="webuiUpdateChannel">
+                        <option value="release">Release — main</option>
+                        <option value="nightly">Nightly — dev</option>
+                    </select>
+                </div>
+                <button type="submit" class="primary" id="btnWebuiUpdate">Update WebUI</button>
+                <button type="button" id="btnWebuiUseContainer">Use container version</button>
+            </form>
+            <div style="color:#666;font-size:0.78em;">
+                Manual update actions are limited to one per minute in this browser. Firmware updates are separate.
+            </div>
+            <div id="webuiUpdateStatus" style="color:#888;font-size:0.85em;margin-top:8px;">Checking this browser's WebUI copy…</div>
+            <div id="webuiUpdateDetails" style="color:#888;font-size:0.78em;margin-top:8px;white-space:pre-wrap;overflow-wrap:anywhere;"></div>
+        </details>
     </div>
 
     <script>
@@ -3475,90 +3527,195 @@
             }
         }
 
-        function webuiChannelLabel(channel) {
-            const labels = {
-                release: 'Release (main)',
-                nightly: 'Nightly (dev)',
-                off: 'Disabled'
-            };
-            return labels[channel] || 'Unknown channel';
-        }
-
-        function webuiUpdateTime(value) {
-            return value ? new Date(value).toLocaleString() : 'Never';
-        }
-
-        function renderWebuiUpdateStatus(status) {
-            $('webuiAutoUpdateCard').hidden = false;
-            $('webuiUpdateChannel').value = status.channel;
-            const active = status.activeSource === 'download'
-                ? `Downloaded ${status.activeChannel ? webuiChannelLabel(status.activeChannel) : 'WebUI'}`
-                : 'Built into the container';
-            const lines = [
-                `Auto-update: ${status.autoUpdate ? `${webuiChannelLabel(status.channel)}; every ${status.updateIntervalSeconds} seconds` : 'Disabled'}`,
-                `Active WebUI: ${active}`,
-                `Last check: ${webuiUpdateTime(status.lastCheckAt)}`,
-                `Last successful check: ${webuiUpdateTime(status.lastSuccessAt)}`,
-                `Active SHA-256: ${status.activeSha256 || 'Unavailable'}`
-            ];
-            if (status.updateInProgress) lines.push('Update in progress…');
-            $('webuiUpdateDetails').textContent = lines.join('\n');
-            $('webuiUpdateStatus').textContent = status.lastError
-                ? `Last update failed: ${status.lastError}`
-                : (status.updateInProgress ? 'Checking for updates…' : 'Updater status loaded');
-            $('webuiUpdateStatus').style.color = status.lastError ? '#ff8080' : '#888';
-        }
-
+        const WEBUI_UPDATE_CHANNELS = Object.freeze({
+            release: { branch: 'main', label: 'Release (main)' },
+            nightly: { branch: 'dev', label: 'Nightly (dev)' }
+        });
+        const WEBUI_UPDATE_HTML_KEY = 'waffleWebuiBrowserHtml';
+        const WEBUI_UPDATE_META_KEY = 'waffleWebuiBrowserMeta';
+        const WEBUI_UPDATE_CHANNEL_KEY = 'waffleWebuiBrowserChannel';
+        const WEBUI_UPDATE_RATE_KEY = 'waffleWebuiBrowserLastAttempt';
+        const WEBUI_UPDATE_CONTAINER_URL_KEY = 'waffleWebuiContainerUrl';
+        const WEBUI_UPDATE_MAX_BYTES = 2097152;
+        const WEBUI_UPDATE_INTERVAL_MS = 60000;
         let webuiUpdateRequestSerial = 0;
+        let webuiUpdateInProgress = false;
+        let webuiLastUpdateAttempt = 0;
 
-        async function refreshWebuiUpdateStatus(showErrors = false) {
-            const requestSerial = ++webuiUpdateRequestSerial;
+        function webuiChannelConfig(channel) {
+            return typeof channel === 'string' &&
+                Object.prototype.hasOwnProperty.call(WEBUI_UPDATE_CHANNELS, channel)
+                ? WEBUI_UPDATE_CHANNELS[channel]
+                : null;
+        }
+
+        function webuiChannelLabel(channel) {
+            const selected = webuiChannelConfig(channel);
+            return selected ? selected.label : 'Unknown channel';
+        }
+
+        function webuiUpdateSourceUrl(channel) {
+            const selected = webuiChannelConfig(channel) || WEBUI_UPDATE_CHANNELS.release;
+            return `https://raw.githubusercontent.com/Jankyneering/Waffle-WebUI/${selected.branch}/tools/webserial_config.html`;
+        }
+
+        function renderWebuiUpdateStatus() {
             try {
-                const response = await fetch('api/webui/status', {
-                    cache: 'no-store',
-                    headers: { 'Accept': 'application/json' }
-                });
-                if (!response.ok) throw new Error(`HTTP ${response.status}`);
-                const status = await response.json();
-                if (requestSerial !== webuiUpdateRequestSerial) return null;
-                renderWebuiUpdateStatus(status);
-                return status;
+                const meta = JSON.parse(localStorage.getItem(WEBUI_UPDATE_META_KEY) || 'null');
+                const browserCopy = window.__waffleWebuiBrowserCopy === true &&
+                    !!localStorage.getItem(WEBUI_UPDATE_HTML_KEY);
+                $('webuiUpdateStatus').textContent = browserCopy
+                    ? 'Downloaded browser copy active. The container is unchanged.'
+                    : 'Container copy active. Manual updates affect only this browser.';
+                $('webuiUpdateStatus').style.color = '#888';
+                const lines = [
+                    'Update downloads go directly to raw.githubusercontent.com.',
+                    'No container update or settings API is called by these controls.'
+                ];
+                if (meta && meta.updatedAt) {
+                    lines.push(`Browser copy: ${webuiChannelLabel(meta.channel)}`);
+                    lines.push(`Downloaded: ${new Date(meta.updatedAt).toLocaleString()}`);
+                    lines.push(`Size: ${meta.bytes} bytes`);
+                    lines.push(webuiUpdateSourceUrl(meta.channel));
+                }
+                $('webuiUpdateDetails').textContent = lines.join('\n');
             } catch (error) {
-                if (requestSerial !== webuiUpdateRequestSerial) return null;
-                $('webuiAutoUpdateCard').hidden = true;
-                if (showErrors) showStatus(`WebUI updater status unavailable: ${error.message}`, true);
-                return null;
+                $('webuiUpdateStatus').textContent = `Browser storage is unavailable: ${error.message}`;
+                $('webuiUpdateStatus').style.color = '#ff8080';
+                $('webuiUpdateDetails').textContent = '';
             }
         }
 
-        async function saveWebuiUpdateChannel(event) {
-            event.preventDefault();
-            const button = $('btnWebuiUpdateSave');
-            const channel = $('webuiUpdateChannel').value;
-            const requestSerial = ++webuiUpdateRequestSerial;
-            button.disabled = true;
+        function restoreWebuiUpdatePreferences() {
             try {
-                const response = await fetch('api/webui/settings', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json'
-                    },
-                    body: JSON.stringify({ channel })
+                const saved = localStorage.getItem(WEBUI_UPDATE_CHANNEL_KEY);
+                $('webuiUpdateChannel').value = webuiChannelConfig(saved) ? saved : 'release';
+                webuiLastUpdateAttempt = Number(localStorage.getItem(WEBUI_UPDATE_RATE_KEY)) || 0;
+            } catch (error) {
+                $('webuiUpdateStatus').textContent = `Browser storage is unavailable: ${error.message}`;
+                $('webuiUpdateStatus').style.color = '#ff8080';
+                return;
+            }
+            renderWebuiUpdateStatus();
+        }
+
+        function webuiBeginUpdateAction() {
+            const now = Date.now();
+            try {
+                webuiLastUpdateAttempt = Math.max(
+                    webuiLastUpdateAttempt,
+                    Number(localStorage.getItem(WEBUI_UPDATE_RATE_KEY)) || 0
+                );
+            } catch (error) {
+                $('webuiUpdateStatus').textContent = `Browser storage is unavailable: ${error.message}`;
+                $('webuiUpdateStatus').style.color = '#ff8080';
+                return false;
+            }
+            const remaining = WEBUI_UPDATE_INTERVAL_MS - (now - webuiLastUpdateAttempt);
+            if (remaining > 0) {
+                const seconds = Math.ceil(remaining / 1000);
+                $('webuiUpdateStatus').textContent = `Wait ${seconds} seconds before another WebUI update action.`;
+                $('webuiUpdateStatus').style.color = '#ffb020';
+                return false;
+            }
+            webuiLastUpdateAttempt = now;
+            try {
+                localStorage.setItem(WEBUI_UPDATE_RATE_KEY, String(now));
+            } catch (error) {
+                $('webuiUpdateStatus').textContent = `Browser storage is unavailable: ${error.message}`;
+                $('webuiUpdateStatus').style.color = '#ff8080';
+                return false;
+            }
+            return true;
+        }
+
+        function validateWebuiDownload(html) {
+            const bytes = new TextEncoder().encode(html).length;
+            if (bytes === 0 || bytes > WEBUI_UPDATE_MAX_BYTES) {
+                throw new Error(`WebUI HTML must be between 1 and ${WEBUI_UPDATE_MAX_BYTES} bytes`);
+            }
+            const parsed = new DOMParser().parseFromString(html, 'text/html');
+            if (!parsed.querySelector('html') || !parsed.getElementById('btnConnect') ||
+                !parsed.getElementById('configPanel') || !parsed.querySelector('script')) {
+                throw new Error('Downloaded content is not a recognizable Waffle WebUI');
+            }
+            return bytes;
+        }
+
+        async function updateWebuiInThisPage(event) {
+            event.preventDefault();
+            if (webuiUpdateInProgress) return;
+            const channel = $('webuiUpdateChannel').value;
+            if (!webuiChannelConfig(channel)) {
+                $('webuiUpdateStatus').textContent = 'Select a valid WebUI source.';
+                return;
+            }
+            if (!webuiBeginUpdateAction()) return;
+
+            const requestSerial = ++webuiUpdateRequestSerial;
+            const button = $('btnWebuiUpdate');
+            webuiUpdateInProgress = true;
+            button.disabled = true;
+            $('webuiUpdateStatus').textContent = `Downloading ${webuiChannelLabel(channel)} directly from GitHub…`;
+            $('webuiUpdateStatus').style.color = '#888';
+            try {
+                const response = await fetch(webuiUpdateSourceUrl(channel), {
+                    cache: 'no-store',
+                    headers: { 'Accept': 'text/html' }
                 });
-                const result = await response.json().catch(() => ({ error: `HTTP ${response.status}` }));
-                if (!response.ok) throw new Error(result.error || `HTTP ${response.status}`);
+                if (!response.ok) throw new Error(`GitHub returned HTTP ${response.status}`);
+                const html = await response.text();
+                const bytes = validateWebuiDownload(html);
                 if (requestSerial !== webuiUpdateRequestSerial) return;
-                renderWebuiUpdateStatus(result);
-                showStatus(`WebUI auto-update saved: ${webuiChannelLabel(channel)}`, false);
+
+                const meta = {
+                    channel,
+                    bytes,
+                    updatedAt: new Date().toISOString()
+                };
+                const previousMeta = localStorage.getItem(WEBUI_UPDATE_META_KEY);
+                try {
+                    localStorage.setItem(WEBUI_UPDATE_CHANNEL_KEY, channel);
+                    localStorage.setItem(WEBUI_UPDATE_META_KEY, JSON.stringify(meta));
+                    // Write the HTML last so a failed write leaves the old copy active.
+                    localStorage.setItem(WEBUI_UPDATE_HTML_KEY, html);
+                } catch (error) {
+                    if (previousMeta === null) {
+                        localStorage.removeItem(WEBUI_UPDATE_META_KEY);
+                    } else {
+                        localStorage.setItem(WEBUI_UPDATE_META_KEY, previousMeta);
+                    }
+                    throw new Error(`Browser storage could not save the download: ${error.message}`);
+                }
+                $('webuiUpdateStatus').textContent = 'Browser copy saved. Reloading this page only…';
+                window.top.location.reload();
             } catch (error) {
                 if (requestSerial === webuiUpdateRequestSerial) {
-                    showStatus(`Could not save WebUI auto-update: ${error.message}`, true);
+                    $('webuiUpdateStatus').textContent = `WebUI update failed: ${error.message}`;
+                    $('webuiUpdateStatus').style.color = '#ff8080';
+                    showStatus(`Could not update this browser's WebUI: ${error.message}`, true);
                 }
             } finally {
-                button.disabled = false;
-                refreshWebuiUpdateStatus(false);
+                if (requestSerial === webuiUpdateRequestSerial) {
+                    webuiUpdateInProgress = false;
+                    button.disabled = false;
+                }
             }
+        }
+
+        function useContainerWebuiVersion() {
+            if (webuiUpdateInProgress || !webuiBeginUpdateAction()) return;
+            let containerUrl;
+            try {
+                localStorage.removeItem(WEBUI_UPDATE_HTML_KEY);
+                localStorage.removeItem(WEBUI_UPDATE_META_KEY);
+                containerUrl = localStorage.getItem(WEBUI_UPDATE_CONTAINER_URL_KEY) || document.baseURI;
+            } catch (error) {
+                $('webuiUpdateStatus').textContent = `Could not clear the browser copy: ${error.message}`;
+                $('webuiUpdateStatus').style.color = '#ff8080';
+                return;
+            }
+            window.top.location.href = containerUrl;
         }
 
         function openUpdatePanel() {
@@ -3569,6 +3726,7 @@
             if (button) button.click();
         }
 
+        if (!window.__waffleWebuiSkipMain) {
         // === Tab switching ===
         document.querySelectorAll('.tab-btn').forEach(btn => {
             btn.addEventListener('click', () => {
@@ -3580,7 +3738,6 @@
                 if (tabId === 'update') {
                     updateMode = true;
                     updateConnBadge(!!port);
-                    refreshWebuiUpdateStatus(false);
                     if (!releasesLoaded) loadReleases();
                     if (port) requestDeviceVersion();
                 } else if (tabId === 'settings') {
@@ -3617,8 +3774,8 @@
                 showStatus('Could not send the custom command', true);
             }
         });
-        $('webuiUpdateForm').addEventListener('submit', saveWebuiUpdateChannel);
-        $('btnWebuiUpdateRefresh').addEventListener('click', () => refreshWebuiUpdateStatus(true));
+        $('webuiUpdateForm').addEventListener('submit', updateWebuiInThisPage);
+        $('btnWebuiUseContainer').addEventListener('click', useContainerWebuiVersion);
         $('btnCheckVersion').addEventListener('click', requestDeviceVersion);
         $('btnRefreshReleases').addEventListener('click', loadReleases);
         $('releaseChannel').addEventListener('change', () => {
@@ -4354,7 +4511,7 @@
             $('btnConnect').disabled = true;
         }
 
-        refreshWebuiUpdateStatus(false);
+        restoreWebuiUpdatePreferences();
         updateTimeSourceHelp();
         buildAddressTable();
         buildNotificationEditor();
@@ -4363,6 +4520,7 @@
         initScreenCaptureLogPreference();
         restoreLog();
         $('btnClearLog').addEventListener('click', clearLog);
+        }
     </script>
 </body>
 </html>

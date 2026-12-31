@@ -208,22 +208,32 @@ and active HTML. Do not add `-v` unless you intend to delete the volume.
 - Edit `tools/serve_webui.py` for the server, updater, and release-asset proxy.
 - Edit `docker/webui/` for the image and Compose configuration.
 - Run the host tests after every change.
+- Run `python tools/test_client_update.py` after changing the browser updater.
 - Reload the browser after an HTML change. Restart the Python server after a
   server change.
 - Rebuild and recreate the container after an HTML, server, or image change.
 
-The host server defaults to auto-update **off**. The container defaults to
-**Release** and checks at startup and every 900 seconds. Release reads `main`;
-Nightly reads `dev`; Disabled stops checks. The setting is server-wide. On a
-host server, it persists in `tools/.webui-data` by default. Set
-`WEBUI_DATA_DIR` or `--data-dir` to override that path. In the container, it
-persists in `/data`.
+The host server defaults to scheduled auto-update **off**. The container defaults
+to **Release** and checks at startup and every 900 seconds. Release reads `main`;
+Nightly reads `dev`; Disabled stops checks. `WEBUI_CHANNEL` supplies the default;
+an existing `settings.json` still takes precedence. The HTTP settings write is
+disabled and returns 405, so browser requests cannot wake this updater. On a host
+server, data persists in `tools/.webui-data` by default. Set `WEBUI_DATA_DIR` or
+`--data-dir` to override that path. In the container, data persists in `/data`.
 
-The auto-updater downloads only HTML from the selected GitHub branch. It does
-not install uncommitted local changes or new server code. A local image build
-does include the current local HTML, server, and image files. Push HTML to the
-selected branch for auto-update. Rebuild and recreate the image after local
-HTML, server, or image changes.
+The scheduled auto-updater downloads only HTML from the selected GitHub branch.
+It does not install uncommitted local changes or new server code. A local image
+build does include the current local HTML, server, and image files. Push HTML to
+the selected branch for scheduled auto-update. Rebuild and recreate the image
+after local HTML, server, or image changes.
+
+The footer's **Update WebUI** action is independent. It fetches HTML directly
+from GitHub, validates it, and stores it only in browser local storage. A
+same-origin frame renders that copy and retains Web Serial access. The action
+is limited to once per minute and makes no container settings request. **Use
+container version** clears the browser copy. The browser regression test mocks
+GitHub and checks updates, reloads, rate limiting, restore, invalid HTML, Web
+Serial, and the `/webui` base path.
 
 Firmware release channels are independent. Firmware manifests and assets stay
 in [`Waffle_sw`](https://github.com/Jankyneering/Waffle_sw).

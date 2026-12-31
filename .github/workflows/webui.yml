@@ -42,6 +42,8 @@ jobs:
           python -c "import importlib.metadata; assert importlib.metadata.version('playwright') == '1.66.1'"
       - name: Install Chromium
         run: python -m playwright install chromium
+      - name: Verify client-only WebUI updates
+        run: python tools/test_client_update.py
       - name: Render the canonical artifact
         run: python tools/render_visual_guide.py --output-dir "${RUNNER_TEMP}/visual-guide"
       - name: Upload the canonical artifact
@@ -137,6 +139,12 @@ jobs:
           python -c "import json; s=json.load(open('/tmp/waffle-status.json')); assert s['persistent'] and not s['autoUpdate']"
           curl -fsS "${base_url}" -o /tmp/waffle-webui.html
           grep -q 'Waffle POCSAG' /tmp/waffle-webui.html
+          status=$(curl -sS -o /tmp/waffle-settings-response -w '%{http_code}' \
+            -X POST -H 'Content-Type: application/json' -d '{"channel":"release"}' \
+            "${base_url}api/webui/settings")
+          [[ "${status}" == "405" ]]
+          curl -fsS "${base_url}api/webui/status" -o /tmp/waffle-status-after.json
+          python -c "import json; s=json.load(open('/tmp/waffle-status-after.json')); assert s['channel'] == 'off' and not s['autoUpdate']"
           if [[ -n "${WEBUI_BASE_PATH}" ]]; then
             status=$(curl -sS -D /tmp/waffle-redirect-headers -o /dev/null -w '%{http_code}' "http://127.0.0.1:${WAFFLE_WEBUI_PORT}${WEBUI_BASE_PATH}")
             [[ "${status}" == "308" ]]

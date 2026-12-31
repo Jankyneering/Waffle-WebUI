@@ -574,29 +574,42 @@ class ContainerFileTests(unittest.TestCase):
             "**\n!tools/\n!tools/serve_webui.py\n!tools/webserial_config.html\n",
         )
 
-    def test_webui_contains_updater_controls_and_unique_ids(self):
+    def test_webui_update_controls_are_client_only_and_at_page_bottom(self):
         html = (ROOT / "tools" / "webserial_config.html").read_text()
         for element_id in (
+            "webuiUpdateFooter",
             "webuiAutoUpdateCard",
             "webuiUpdateForm",
             "webuiUpdateChannel",
-            "btnWebuiUpdateSave",
-            "btnWebuiUpdateRefresh",
+            "btnWebuiUpdate",
+            "btnWebuiUseContainer",
             "webuiUpdateStatus",
             "webuiUpdateDetails",
         ):
             self.assertEqual(html.count(f'id="{element_id}"'), 1)
         self.assertIn("Release — main", html)
         self.assertIn("Nightly — dev", html)
-        self.assertIn("fetch('api/webui/status'", html)
-        self.assertIn("fetch('api/webui/settings'", html)
-        self.assertNotIn("fetch('/api/webui/", html)
+        self.assertIn("Update WebUI (this browser only)", html)
+        self.assertNotIn("api/webui/", html)
+        self.assertNotIn("saveWebuiUpdateChannel", html)
+        self.assertNotIn("refreshWebuiUpdateStatus", html)
+        self.assertIn("https://raw.githubusercontent.com/Jankyneering/Waffle-WebUI/", html)
+        self.assertIn("const WEBUI_UPDATE_INTERVAL_MS = 60000;", html)
+        self.assertIn("localStorage.setItem(WEBUI_UPDATE_HTML_KEY, html)", html)
+        self.assertIn("new DOMParser().parseFromString(html, 'text/html')", html)
+        self.assertIn("window.__waffleWebuiBrowserCopy = true", html)
+        self.assertIn("frame.srcdoc = html", html)
+        self.assertIn("frame.allow = 'serial'", html)
+        self.assertIn("if (!window.__waffleWebuiSkipMain)", html)
+        self.assertNotIn("document.write(html)", html)
         self.assertIn("urls.push(`release-assets/", html)
         self.assertNotIn("location.origin}/release-assets", html)
-        self.assertIn("saveWebuiUpdateChannel", html)
         self.assertIn("let webuiUpdateRequestSerial = 0;", html)
         self.assertIn("requestSerial !== webuiUpdateRequestSerial", html)
 
+        footer = html.index('id="webuiUpdateFooter"')
+        self.assertGreater(footer, html.rindex('class="tab-panel"'))
+        self.assertLess(footer, html.index("let port = null"))
         parser = IdParser()
         parser.feed(html)
         duplicates = [value for value, count in Counter(parser.ids).items() if count > 1]
@@ -686,28 +699,24 @@ class ApiTests(unittest.TestCase):
                 self.assertEqual(status_code, 200)
                 self.assertEqual(body, serve_webui.BUILTIN_HTML.read_bytes())
 
-    def test_settings_api_persists_channel_and_wakes_worker(self):
-        with mock.patch.object(
+    def test_settings_api_is_read_only_and_does_not_wake_worker(self):
+        with mock.patch.object(self.updater, "set_channel") as set_channel, mock.patch.object(
             self.updater, "_download", return_value=(UPDATED_HTML, {})
         ) as download:
-            self.updater.start()
-            status_code, body = self.post(
+            status_code, _ = self.post(
                 {"channel": "nightly"}, headers={"Origin": self.base}
             )
-            self.assertEqual(status_code, 202)
-            status = json.loads(body)
-            self.assertEqual(status["channel"], "nightly")
-            self.assertEqual(status["sourceBranch"], "dev")
-            self.wait_for(lambda: self.updater.status()["activeChannel"] == "nightly")
-            download.assert_called()
+            self.assertEqual(status_code, 405)
+            set_channel.assert_not_called()
+            download.assert_not_called()
 
-        self.assertEqual(
-            json.loads((self.data_dir / "settings.json").read_text()),
-            {"channel": "nightly"},
-        )
+        self.assertFalse((self.data_dir / "settings.json").exists())
         status_code, body = self.get("/api/webui/status")
         self.assertEqual(status_code, 200)
-        self.assertEqual(json.loads(body)["channel"], "nightly")
+        self.assertEqual(json.loads(body)["channel"], "off")
+        status_code, body = self.get("/api/webui/settings")
+        self.assertEqual(status_code, 200)
+        self.assertEqual(json.loads(body)["channel"], "off")
 
     def test_downloaded_html_is_served(self):
         with mock.patch.object(
@@ -750,15 +759,17 @@ class ApiTests(unittest.TestCase):
             )
             response.read()
 
-    def test_settings_api_rejects_invalid_requests(self):
-        status_code, _ = self.post(b"{}", content_type="text/plain")
-        self.assertEqual(status_code, 415)
-        status_code, _ = self.post({"channel": "invalid"})
-        self.assertEqual(status_code, 400)
-        status_code, _ = self.post({"channel": "release", "extra": True})
-        self.assertEqual(status_code, 400)
-        status_code, _ = self.post(b"x" * (serve_webui.MAX_SETTINGS_BYTES + 1))
-        self.assertEqual(status_code, 413)
+    def test_settings_api_rejects_every_write_without_reading_it(self):
+        for value, content_type in (
+            (b"{}", "text/plain"),
+            ({"channel": "invalid"}, "application/json"),
+            ({"channel": "release", "extra": True}, "application/json"),
+            (b"x" * 8192, "application/json"),
+        ):
+            with self.subTest(content_type=content_type, size=len(value)):
+                status_code, _ = self.post(value, content_type=content_type)
+                self.assertEqual(status_code, 405)
+        self.assertFalse((self.data_dir / "settings.json").exists())
 
     def test_untrusted_host_and_origin_are_rejected(self):
         status_code, _ = self.get(
@@ -845,25 +856,25 @@ class BasePathApiTests(unittest.TestCase):
             headers["content-length"], str(len(serve_webui.BUILTIN_HTML.read_bytes()))
         )
 
-    def test_prefixed_api_and_settings_work(self):
+    def test_prefixed_status_works_and_settings_are_read_only(self):
         status, _, _ = self.request(
             "POST", "/api/webui/settings", {"channel": "release"}
         )
         self.assertEqual(status, 404)
-        self.assertFalse((self.data_dir / "settings.json").exists())
 
         status, _, body = self.request("GET", "/webui/api/webui/status")
         self.assertEqual(status, 200)
         self.assertEqual(json.loads(body)["channel"], "off")
-        status, _, body = self.request(
+        status, _, body = self.request("GET", "/webui/api/webui/settings")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body)["channel"], "off")
+        status, headers, body = self.request(
             "POST", "/webui/api/webui/settings", {"channel": "off"}
         )
-        self.assertEqual(status, 202)
-        self.assertEqual(json.loads(body)["channel"], "off")
-        self.assertEqual(
-            json.loads((self.data_dir / "settings.json").read_text()),
-            {"channel": "off"},
-        )
+        self.assertEqual(status, 405)
+        self.assertEqual(headers.get("allow"), "GET, HEAD")
+        self.assertEqual(body, b"")
+        self.assertFalse((self.data_dir / "settings.json").exists())
 
     def test_prefixed_release_assets_and_static_files_are_routed(self):
         unavailable = HTTPError(

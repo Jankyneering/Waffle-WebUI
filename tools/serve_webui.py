@@ -38,7 +38,6 @@ CHANNEL_BRANCHES = {"release": "main", "nightly": "dev"}
 CHANNELS = ("off", *CHANNEL_BRANCHES)
 MAX_ASSET_SIZE = 4 * 1024 * 1024
 MAX_WEBUI_SIZE = 2 * 1024 * 1024
-MAX_SETTINGS_BYTES = 4096
 DOWNLOAD_TIMEOUT_SECONDS = 30
 DEFAULT_ALLOWED_HOSTS = "127.0.0.1,localhost,::1"
 
@@ -641,7 +640,7 @@ class WebUIHandler(SimpleHTTPRequestHandler):
         path = self._route_path()
         if path is None:
             return
-        if path == "/api/webui/status":
+        if path in ("/api/webui/status", "/api/webui/settings"):
             self._send_json(self.server.updater.status())
             return
         if path in ("/", "/index.html", "/webserial_config.html"):
@@ -658,7 +657,7 @@ class WebUIHandler(SimpleHTTPRequestHandler):
         path = self._route_path()
         if path is None:
             return
-        if path == "/api/webui/status":
+        if path in ("/api/webui/status", "/api/webui/settings"):
             self._send_json(self.server.updater.status(), include_body=False)
             return
         if path in ("/", "/index.html", "/webserial_config.html"):
@@ -672,32 +671,15 @@ class WebUIHandler(SimpleHTTPRequestHandler):
         path = self._route_path()
         if path is None:
             return
-        if path != "/api/webui/settings":
-            self.send_error(404)
+        if path == "/api/webui/settings":
+            # Browser updates are client-only. Never let a web request wake the
+            # container updater or change its persistent channel.
+            self.send_response(405)
+            self.send_header("Allow", "GET, HEAD")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
             return
-        if self.headers.get_content_type() != "application/json":
-            self.send_error(415, "Settings require application/json")
-            return
-        try:
-            length = int(self.headers.get("Content-Length", ""))
-        except ValueError:
-            self.send_error(411, "Content-Length required")
-            return
-        if length < 0 or length > MAX_SETTINGS_BYTES:
-            self.send_error(413, "Settings body is too large")
-            return
-        try:
-            value = json.loads(self.rfile.read(length).decode("utf-8"))
-            if not isinstance(value, dict) or set(value) != {"channel"}:
-                raise ValueError("Expected exactly one channel field")
-            status = self.server.updater.set_channel(value["channel"])
-        except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as error:
-            self._send_json({"error": str(error)}, status=400)
-            return
-        except OSError as error:
-            self._send_json({"error": f"Could not persist settings: {error}"}, status=500)
-            return
-        self._send_json(status, status=202)
+        self.send_error(404)
 
     def serve_webui_html(self, include_body=True):
         path = self.server.updater.active_html_path()
