@@ -2,9 +2,9 @@
   "format": "waffle-webui-visual-guide",
   "version": 1,
   "source": "tools/webserial_config.html",
-  "source_sha256": "30f37a398656729c96da593e0c9dc632c6c61a92f51a4b7bf4b5ce32dbd4bd1e",
+  "source_sha256": "cce5fd7063ab4bd5cbcd8012a1349aae5321826fba43fdca9b14e48d04a1b30e",
   "renderer": "tools/render_visual_guide.py",
-  "renderer_sha256": "3fa88fa49cc832cda774c4375f78919ce6a304adbfa71a66b6c74525505d6b44",
+  "renderer_sha256": "f0530a263fe3a49da2649c3fe7a2ed0f7d144e6d7cfc8b898ddd9c42081123b6",
   "renderer_playwright_version": "1.66.1",
   "fixture_version": 1,
   "viewport": {
@@ -90,6 +90,14 @@
       "selector": "#localFilesFallback",
       "image": "webui/details-localFilesFallback.png",
       "tab": "update"
+    },
+    {
+      "id": "details-webuiAutoUpdateCard",
+      "kind": "details",
+      "title": "🌐 Update WebUI (this browser only)",
+      "selector": "#webuiAutoUpdateCard",
+      "image": "webui/details-webuiAutoUpdateCard.png",
+      "tab": "page"
     }
   ],
   "images": {
@@ -109,12 +117,12 @@
       "height": 1228
     },
     "webui/tab-update.png": {
-      "sha256": "d7789d3adbdf7e77451b6761fa092d2a57c7a5d44b819df7fd1df25750d4d981",
+      "sha256": "f429a0a0467d96ed82127bb56bc1722e8f6579548bbcc0e2f92e0162999684c9",
       "width": 900,
-      "height": 1518
+      "height": 1207
     },
     "webui/tab-console.png": {
-      "sha256": "4adee4de6a1999bb5452aca90e82938bac8c2d60fb23d02b654292aed9ce98c7",
+      "sha256": "41c9acb38fe43da03ca405b87148f296630f96f144400065536f2fa169cb2264",
       "width": 900,
       "height": 835
     },
@@ -142,6 +150,11 @@
       "sha256": "d06e173ca8981909a18c95c89df3aa84b4783ff3b787a00ad25cce3704d83ef2",
       "width": 900,
       "height": 246
+    },
+    "webui/details-webuiAutoUpdateCard.png": {
+      "sha256": "a270cb6767901310c480db986b7e04310d505b3ca629d311741302c8731d7bc4",
+      "width": 900,
+      "height": 252
     }
   }
 }
