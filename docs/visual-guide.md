@@ -8,7 +8,7 @@ Release details are fixed demonstration fixtures. No serial, flash, erase, or
 settings-write buttons are clicked. Only Firmware Update / Recovery, tab, and
 collapsible-card navigation controls are used to select the views.
 
-HTML SHA-256: `37c4c64f23c926a482d489984d2db60fe2120f5181c5b42b053686551aec0c3d`.
+HTML SHA-256: `9d9e25f6c979ce579e15a66eda964b4fa19f0b0ecc130e1df95a9b4cd4b386f8`.
 
 Regenerate with `python3 tools/render_visual_guide.py`. See the
 [development guide](development.md#render-the-visual-guide) for the one-time

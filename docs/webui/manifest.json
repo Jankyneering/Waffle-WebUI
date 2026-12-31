@@ -2,7 +2,7 @@
   "format": "waffle-webui-visual-guide",
   "version": 1,
   "source": "tools/webserial_config.html",
-  "source_sha256": "37c4c64f23c926a482d489984d2db60fe2120f5181c5b42b053686551aec0c3d",
+  "source_sha256": "9d9e25f6c979ce579e15a66eda964b4fa19f0b0ecc130e1df95a9b4cd4b386f8",
   "renderer": "tools/render_visual_guide.py",
   "renderer_sha256": "429fad5af400c6671b6c45f44b6724fdfc44572df58a22bb3d605a75395c77fd",
   "renderer_playwright_version": "1.66.1",
@@ -115,14 +115,14 @@
       "height": 210
     },
     "webui/tab-live.png": {
-      "sha256": "09571883cb9a5d4f5188e797baa5055f12279eada39645a3d743516690b84e0f",
+      "sha256": "f6dc68a2957917104fedfe4afed42842b72fa0d440cad2749d5980cad75fdfbd",
       "width": 900,
-      "height": 526
+      "height": 633
     },
     "webui/tab-settings.png": {
-      "sha256": "7ad13f0552bab53093863f4ce18eeb67c4160d946fc7e06d6f7b96e0a5f9c235",
+      "sha256": "48f92f92c3673e95ac2089519c8cc7c0c93f6525d7c3496279e51ff7eef8776f",
       "width": 900,
-      "height": 1311
+      "height": 1417
     },
     "webui/tab-update.png": {
       "sha256": "f429a0a0467d96ed82127bb56bc1722e8f6579548bbcc0e2f92e0162999684c9",
@@ -140,17 +140,17 @@
       "height": 478
     },
     "webui/details-repeaterSettingsCard.png": {
-      "sha256": "a258d0b7e3bedb0fcabac5166770970add91535c2e5142b7e9bf3455090e03a7",
+      "sha256": "a873a4cc9d0146cd02161db9b0e5a105695a4ff961dceb917d740365876248c5",
       "width": 900,
       "height": 197
     },
     "webui/details-wifiHandoverCard.png": {
-      "sha256": "ab7aab67e3920c58491b1be994e28fb141cabca36d5dd25bb56e71210595aa4d",
+      "sha256": "9f6f0ec9383d2d72ea2d61cd9e1dfc66f534b76973567b01e6f4d17768ec56a4",
       "width": 900,
-      "height": 1871
+      "height": 1896
     },
     "webui/details-pocsagAddressesCard.png": {
-      "sha256": "d270438958784c1968a8510a358622be0c602ce58b4f27d7cc01ea2efc6ad3c9",
+      "sha256": "d6c907b6f897bd9044798030b268049fce5a578db265d1946b500f00e4cfcf87",
       "width": 900,
       "height": 1337
     },
@@ -160,7 +160,7 @@
       "height": 841
     },
     "webui/details-localFilesFallback.png": {
-      "sha256": "d06e173ca8981909a18c95c89df3aa84b4783ff3b787a00ad25cce3704d83ef2",
+      "sha256": "1fb90c00c633b4281fbf1b5e9d1e474a8cf86749b6555774fe3e74a1f1e1266f",
       "width": 900,
       "height": 246
     },

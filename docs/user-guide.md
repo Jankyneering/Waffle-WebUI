@@ -69,8 +69,40 @@ event, including a virtual-button command.
 
 ### Message feed
 
-New messages appear in the feed when the pager reports them. **Refresh
-Messages** requests the stored messages with `MSG_GET`.
+New messages appear in the feed when the pager reports them. Normal storage
+keeps the **newest 256 valid messages**; when the store is full, a new message
+**replaces the oldest**. **Refresh Messages** requests the stored rows with
+`MSG_GET` and assigns their zero-based valid-message indices. Generation-aware
+firmware returns `MSGS_BEGIN <generation>` and `MSGS_END <generation>`. The WebUI
+parses the complete stream and requires matching begin/end generations before
+rendering it or enabling device actions. Exact legacy `MSGS_BEGIN`/`MSGS_END`
+streams remain readable, but their lack of a generation disables device actions
+with an explanation.
+
+Each stored row has a selection checkbox, a **Mark as read** or **Mark as
+unread** control appropriate to its current state, and **Delete**. **Select
+all** and **Clear selection** manage the checkboxes. Bulk **Mark read**, **Mark
+unread**, and **Delete selected** act on the checked rows. Every delete asks for
+confirmation, and bulk deletion sends indices from highest to lowest so row
+shifts do not change the remaining targets. Conflicting controls are disabled
+while an operation is active. Every mutation carries the latest validated
+generation and is followed by a validated refresh, including between bulk
+commands so a changed firmware generation is never reused. Between bulk
+commands, the generation must advance exactly one uint32 step and every
+remaining target must keep its full-row identity at the expected index. Any
+other change aborts the operation before another write; review the refreshed
+list and select the remaining messages again. An error stops later commands and
+reports the result instead of showing false success. Firmware rejects a supplied
+stale generation with `ERR:Stale message index` without mutating the store.
+
+Pushed live events do not have a stored-message index and therefore have no
+device controls. Every live event marks existing stored indices as stale,
+because a rolling replacement can shift them, and disables selection and device
+actions until a fresh `MSG_GET`. A live event also fences a queued command
+before its actual serial write. If a live event arrives during a bulk operation,
+an already-written command is allowed to settle, later commands are cancelled,
+and the WebUI refreshes and reports the partial result. Firmware's generation
+check is the final guard if a store change races with a write.
 
 **Clear Feed** clears only this browser view. It does not send `MSG_CLEAR` and
 does not delete messages from the pager.
@@ -85,8 +117,8 @@ next to each control.
 ### Device settings
 
 Edit the pager name, callsign, frequency, frequency offset, message order,
-backlight timeout, and LCD sleep timeout. Select **Actions → Write to Device**
-to save these settings.
+backlight timeout, LCD sleep timeout, and automatic scrolling speed. Select
+**Actions → Write to Device** to save these settings.
 
 The effective frequency is `frequency + offset`. Use a range supported by your
 radio and your local frequency rules. Reboot after a frequency change to apply
@@ -95,6 +127,22 @@ it.
 Backlight time is 10–120 seconds. LCD sleep is 10–300 seconds, or `0` to keep
 the display awake. Buttons and enabled non-XTIME messages wake the display.
 Status redraws and the message ticker do not wake it.
+
+**Automatic text scrolling speed** has four options. **Fast** is the default,
+preserves the previous timing, and is the second-fastest option. The setting
+changes automatic timers only; button-driven menu movement is unchanged.
+
+| Automatic display area | Slow | Normal | Fast (default) | Fastest |
+|------------------------|-----:|-------:|---------------:|--------:|
+| Message detail and popup | 6000 ms | 4500 ms | 3000 ms | 1500 ms |
+| Idle Last Message | 400 ms | 300 ms | 200 ms | 100 ms |
+| Idle identity banner | 600 ms | 450 ms | 300 ms | 150 ms |
+| Network name | 400 ms | 300 ms | 200 ms | 100 ms |
+
+**Write to Device** saves the selection as `SCROLL_SPEED`. An older backup
+without this field loads as Fast. Older firmware ignores the new field. On the
+pager, **Settings → Scroll speed** cycles through Slow, Normal, Fast, and Fastest
+and saves the selected value.
 
 ### Time settings
 
@@ -129,6 +177,45 @@ RF-learned names expire with RF RSSI decay; WiFi-learned names expire on WiFi
 disconnect or AP loss. The name is not saved in SPIFFS.
 
 ![Repeater name sync settings](webui/details-repeaterSettingsCard.png)
+
+### RF/WiFi mode and Auto handoff
+
+The **WiFi / DAPNET / ntfy** card has a four-mode **RF / WiFi mode** selector:
+
+| Selection | Behavior |
+|-----------|----------|
+| **Auto (RF + delayed WiFi)** | Keep RF receiving; enable runtime WiFi after the no-RF timeout, then disable it and restart the full timer when a valid RF message arrives |
+| **WiFi + RF** | Enable WiFi and RF reception |
+| **WiFi only (RF asleep)** | Enable WiFi and sleep the RF receiver |
+| **RF only (WiFi off)** | Enable RF reception and disable WiFi |
+
+Auto starts a full no-RF timer at boot or when the mode is applied. It enables
+runtime WiFi at the exact timeout. Any valid decoded RF POCSAG message disables
+runtime WiFi and resets the full timer. Carrier noise, RSSI alone, and `SIM_MSG`
+do not count as RF activity. Auto runtime transitions do not write flash.
+There are no priority variants because the firmware does not arbitrate or
+deduplicate messages across RF and WiFi transports.
+
+**Auto handoff timeout** defaults to 600 seconds and accepts only whole numbers
+from 30 through 86400 seconds. The WebUI disables timeout editing outside Auto.
+**Write to Device** validates the mode and timeout before upload, then sends
+`mode`, `handoffTimeoutSec`, and derived `enabled` in `WIFI_BEGIN`. Derived
+`enabled` is `true` for Auto, WiFi + RF, and WiFi only, and `false` for RF only.
+A supplied mode takes precedence over legacy `enabled` on the pager.
+
+Old backups without `WIFI_RF_MODE` load through the legacy fallback:
+`WIFI_ENABLED=true` selects WiFi + RF, and `false` selects RF only. A missing
+timeout loads as 600 seconds. A fresh `CONFIG_GET` that lacks `WIFI_RF_MODE`
+displays a firmware-compatibility warning. Older firmware ignores the new keys;
+Auto and WiFi only degrade to legacy WiFi + RF because that firmware cannot
+sleep RF.
+
+DAPNET, ntfy, and NTP operate only while runtime WiFi is enabled. Blocking scan,
+connect, HTTP, or NTP operations can delay the physical disconnect. Late push
+messages are ignored after runtime WiFi is disabled. On the pager, **Settings →
+WiFi** cycles through Auto, WiFi+RF, WiFi only, and RF only when OK is pressed.
+The row shows the configured mode; the status icon shows live runtime WiFi.
+Auto handoff and RF sleep/wake hardware verification is still pending.
 
 ### WiFi, DAPNET, and ntfy
 
@@ -182,18 +269,21 @@ A pager buzzer requires a passive piezo buzzer on the BUZZER pin. Select
 - **Write to Device** validates and writes the edited configuration.
 - **Save Config to File** downloads a fresh configuration only.
 - **Save Full Backup** downloads fresh configuration and all stored messages
-  when the store contains at most 64 messages. A larger store fails validation;
+  when the store contains at most 256 messages. A larger store fails validation;
   the WebUI does not truncate the backup.
 - **Restore Backup from File** accepts a config-only or full backup. A full
-  backup can contain at most 64 messages.
-- **Read All Messages** requests every valid stored row.
+  backup can contain at most 256 messages.
+- **Read All Messages** requests every valid stored row (up to the rolling
+  256-message store).
 - **List SPIFFS Files** requests the pager's file list.
-- **Clear Messages** requests erasure after confirmation. Verify the result
-  with **Read All Messages**.
+- **Clear Messages** requests generation-checked erasure after confirmation,
+  then validates a fresh `MSG_GET` before re-enabling device actions.
 - **Reboot Device** restarts the pager. Reconnect after it restarts.
 
 A full restore writes configuration before it restores messages. If the message
-restore fails, the new configuration may already be active. Reconnect and
+restore fails, the new configuration may already be active. An incoming message
+or another store mutation cancels the active staged message restore; subsequent
+restore commands report that no restore is active. Reconnect, refresh, and
 inspect the pager before you retry.
 
 ## Update tab
@@ -243,6 +333,11 @@ Firmware releases come from `Waffle_sw`. Select a channel:
 
 Select **Refresh Releases**, select a build, and load its manifest. **Check
 Device Version** requests the installed version.
+
+Firmware update, factory recovery, and erase entry points are disabled while a
+message mutation/export/restore, configuration operation, backup, connection,
+or late message-stream drain is active. This prevents flashing from overlapping
+an active serial transaction.
 
 To install a normal update:
 
@@ -296,13 +391,21 @@ POCSAG.
 
 Enter one serial command without a newline and select **Send**. Leading and
 trailing whitespace is removed. The command limit is 4095 UTF-8 bytes.
-Destructive commands are not confirmed automatically by this field.
+Destructive commands are not confirmed automatically by this field. Custom
+`MSG_GET` uses the same validated stream reader as **Refresh Messages**. Custom
+`MSG_DELETE`, `MSG_READ`, and `MSG_CLEAR` require either a freshly validated
+generation or an explicit generation argument. The WebUI appends a fresh
+generation when omitted, preserves an explicit argument, invalidates stored
+actions before writing, and requires a validated refresh afterward. On legacy
+firmware, an omitted generation is rejected rather than bypassing read-only
+mode.
 
 Read the [firmware serial command reference](https://github.com/Jankyneering/Waffle_sw/blob/main/docs/reference.md#serial-interface)
 for all 33 commands and their safety behavior. Most handlers use prefix
-matching, so do not append comments to a command. Raw `MSG_DELETE` and
-`MSG_READ` operations can truncate rows after the first 64. Configuration
-staging is not atomic.
+matching, so do not append comments to a command. `MSG_DELETE` and `MSG_READ`
+use the zero-based valid-message indices returned by `MSG_GET`; streamed message
+edits do not truncate rows after a fixed small buffer. Configuration staging is
+not atomic.
 
 **Hide automatic screen-capture messages** filters automatic capture traffic
 in the browser. Manual captures and errors remain visible. This preference

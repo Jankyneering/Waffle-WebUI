@@ -113,9 +113,36 @@ Only one program can own the serial port at a time.
 | Linux | `python3 tests/host/run_tests.py` |
 | Windows PowerShell | `py -3 tests/host/run_tests.py` |
 
-The tests cover the HTML controls, updater, persistence, failure recovery,
-HTTP API, security checks, and static container configuration. They do not
-replace container, browser, WebSerial, or pager-hardware tests.
+The tests cover the HTML controls, including handoff mode selection, legacy
+configuration fallback, timeout validation, `WIFI_BEGIN` payloads, scrolling-
+speed selection, legacy defaulting, validation, and `CONFIG_BEGIN` payloads.
+They also check the shared 256-message full-backup limit, generation-aware
+stored-message row/bulk/custom/clear wiring, validated stream boundaries,
+writer-time fences, late-response drains, and flash guards, plus the updater,
+persistence, failure recovery, HTTP API, security checks, and static container
+configuration. They do not replace container, browser, WebSerial, or
+pager-hardware tests. The separate `tools/test_client_update.py` real-Chromium
+test exercises 256/257 validation, generation rollover between bulk commands,
+legacy read-only streams, malformed rows and generation mismatches, raw stream
+errors, custom commands, stale-generation rejection, descending deletes,
+external-delete and identity-mismatch bulk cancellation, uint32 generation
+wrap, a delayed 256-row stream, timeout/late-response retry, a writer held
+across a live event, and flash entry guards during a held mutation ACK. Auto handoff,
+RF sleep/wake, rolling storage, and the new on-pager scrolling behavior still
+require hardware verification.
+
+Validated `MSG_GET` requests have a 30-second total limit for 256 maximum-size
+rows at 115200 baud and a 2.5-second inactivity limit. Both start after the
+serial write; received rows reset only the inactivity timer. Late streams are
+drained before a retry can write. The drain has a 30-second inactivity deadline,
+after which the transport is fenced until disconnect/reconnect. Firmware should
+therefore emit `MSGS_END <generation>` even when aborting a started stream. An
+`ERR` before `MSGS_BEGIN` is treated as a complete negative response; firmware
+must not follow that response with stream frames. Single-command generation
+tokens are opaque non-whitespace strings to the WebUI. Bulk continuation also
+requires a numeric uint32 generation so it can prove exactly one increment and
+revalidate every remaining target identity; otherwise it stops before another
+write.
 
 ## Run the prebuilt container
 
@@ -208,7 +235,8 @@ and active HTML. Do not add `-v` unless you intend to delete the volume.
 - Edit `tools/serve_webui.py` for the server, updater, and release-asset proxy.
 - Edit `docker/webui/` for the image and Compose configuration.
 - Run the host tests after every change.
-- Run `python tools/test_client_update.py` after changing the browser updater.
+- Run `python tools/test_client_update.py` after changing the browser updater or
+  configuration controls.
 - Reload the browser after an HTML change. Restart the Python server after a
   server change.
 - Rebuild and recreate the container after an HTML, server, or image change.
@@ -233,7 +261,13 @@ same-origin frame renders that copy and retains Web Serial access. The action
 is limited to once per minute and makes no container settings request. **Use
 container version** clears the browser copy. The browser regression test mocks
 GitHub and checks updates, reloads, rate limiting, restore, invalid HTML, Web
-Serial, and the `/webui` base path.
+Serial, and the `/webui` base path. It also checks handoff and scrolling-speed
+configuration loading, validation, upload payloads, legacy defaults, and
+firmware-warning behavior. Its message-protocol coverage includes generation
+rollover, custom delete/read/clear, complete-stream validation, legacy
+read-only behavior, malformed rows, raw stream errors, long streams, late
+responses, writer-time live fencing, stale-generation rejection, and flash
+guards, in addition to the updater scenarios above.
 
 Firmware release channels are independent. Firmware manifests and assets stay
 in [`Waffle_sw`](https://github.com/Jankyneering/Waffle_sw).
