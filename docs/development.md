@@ -275,14 +275,17 @@ or renderer change. `--check` renders in a temporary directory and compares the
 source and renderer hashes, Playwright version, viewport, view structure, guide
 text, and committed PNG integrity without replacing the screenshots. Browser
 pixel output can vary by operating system, so this mode does not compare fresh
-PNG pixels. `--check-pixels` also compares fresh PNG hashes and dimensions; use
-it in the pinned CI container or an equivalent local environment.
+PNG pixels. `--check-pixels` also compares fresh PNG dimensions and decoded
+pixels; use it in the pinned CI container or an equivalent local environment.
+Exact hashes still validate the committed PNG files. The fresh comparison allows
+at most 32 changed pixels per image with a maximum channel difference of 1, which
+covers rounded-edge antialiasing variation. Substantive pixel changes still fail.
 
 Visual CI uses the pinned `mcr.microsoft.com/playwright/python:v1.66.1-noble`
 container. It uploads a `visual-guide-<full-commit>-<run-attempt>` artifact and
-uses `python tools/render_visual_guide.py --check-pixels` to require fresh PNG
-hashes and dimensions to match. If your local pixels differ, review and use the
-CI artifact rather than weakening the check.
+uses `python tools/render_visual_guide.py --check-pixels` to enforce that strict
+antialiasing tolerance. If your local pixels differ substantively, review and use
+the CI artifact rather than weakening the check.
 
 The normal host tests need only the Python standard library. Playwright is
 needed only to regenerate or browser-check the visual guide.

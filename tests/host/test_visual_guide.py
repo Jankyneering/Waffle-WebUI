@@ -74,6 +74,16 @@ class VisualGuideTests(unittest.TestCase):
                 self.assertGreater(expected["height"], 0)
                 self.assertIn(f"]({relative})", self.guide)
 
+    def test_pixel_comparison_has_strict_antialias_tolerance(self):
+        source = RENDERER.read_text(encoding="utf-8")
+        self.assertIn("MAX_ANTIALIAS_PIXELS = 32", source)
+        self.assertIn("MAX_ANTIALIAS_CHANNEL_DELTA = 1", source)
+        self.assertIn("getImageData", source)
+        self.assertIn("compare_pixel_outputs(output, fresh_output", source)
+        development = (DOCS / "development.md").read_text(encoding="utf-8")
+        self.assertIn("at most 32 changed pixels per image", development)
+        self.assertIn("maximum channel difference of 1", development)
+
     def test_regeneration_and_user_guide_links_are_documented(self):
         development = (DOCS / "development.md").read_text(encoding="utf-8")
         user_guide = (DOCS / "user-guide.md").read_text(encoding="utf-8")
