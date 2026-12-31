@@ -8,7 +8,7 @@ Release details are fixed demonstration fixtures. No serial, flash, erase, or
 settings-write buttons are clicked. Only Firmware Update / Recovery, tab, and
 collapsible-card navigation controls are used to select the views.
 
-HTML SHA-256: `cce5fd7063ab4bd5cbcd8012a1349aae5321826fba43fdca9b14e48d04a1b30e`.
+HTML SHA-256: `37c4c64f23c926a482d489984d2db60fe2120f5181c5b42b053686551aec0c3d`.
 
 Regenerate with `python3 tools/render_visual_guide.py`. See the
 [development guide](development.md#render-the-visual-guide) for the one-time
@@ -44,6 +44,10 @@ instructions and safety warnings.
 #### 🕒 Time settings
 
 ![🕒 Time settings](webui/details-timeSettingsCard.png)
+
+#### 📡 Repeater name sync
+
+![📡 Repeater name sync](webui/details-repeaterSettingsCard.png)
 
 #### 📡 WiFi / DAPNET / ntfy
 

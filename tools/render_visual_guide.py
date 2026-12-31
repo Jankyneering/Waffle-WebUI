@@ -2,6 +2,7 @@
 """Render the WebUI's actual HTML views into a deterministic visual guide."""
 
 import argparse
+import base64
 import hashlib
 import http.client
 import json
@@ -24,6 +25,8 @@ FIXTURE_VERSION = 1
 FIXTURE_TAG = "alpha-docs-demo-20260102-030405"
 FIXTURE_PUBLISHED = "2026-01-02T03:04:05Z"
 VIEWPORT = {"width": 1100, "height": 900}
+MAX_ANTIALIAS_PIXELS = 32
+MAX_ANTIALIAS_CHANNEL_DELTA = 1
 FACTORY_SPECS = (
     ("bootloader.bin", 0x0, 0x7000),
     ("partitions.bin", 0x8000, 0x1000),
@@ -147,6 +150,97 @@ def png_information(path):
     if width < 1 or height < 1:
         raise ValueError(f"Empty PNG dimensions: {path}")
     return {"sha256": sha256_bytes(data), "width": width, "height": height}
+
+
+def png_data_uri(path):
+    encoded = base64.b64encode(Path(path).read_bytes()).decode("ascii")
+    return "data:image/png;base64," + encoded
+
+
+def compare_pixel_outputs(checked_output, fresh_output, checked_manifest, fresh_manifest):
+    """Reject substantive changes while allowing tiny rounded-edge raster variation."""
+    checked_output = Path(checked_output)
+    fresh_output = Path(fresh_output)
+    checked_images = checked_manifest["images"]
+    fresh_images = fresh_manifest["images"]
+    errors = []
+    differing = []
+    if set(checked_images) != set(fresh_images):
+        errors.append("Fresh PNG file set differs; regenerate the visual guide")
+    for relative, expected in checked_images.items():
+        fresh = fresh_images.get(relative)
+        if fresh is None:
+            continue
+        if (expected["width"], expected["height"]) != (fresh["width"], fresh["height"]):
+            errors.append(f"Fresh PNG dimensions differ for {relative}")
+        elif expected["sha256"] != fresh["sha256"]:
+            differing.append(relative)
+    if not differing:
+        return errors
+
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(headless=True)
+        try:
+            page = browser.new_page()
+            for relative in differing:
+                result = page.evaluate(
+                    """async ({expectedUri, freshUri}) => {
+                        const load = uri => new Promise((resolve, reject) => {
+                            const image = new Image();
+                            image.onload = () => resolve(image);
+                            image.onerror = () => reject(new Error('PNG decode failed'));
+                            image.src = uri;
+                        });
+                        const [expectedImage, freshImage] = await Promise.all([
+                            load(expectedUri), load(freshUri),
+                        ]);
+                        if (expectedImage.naturalWidth !== freshImage.naturalWidth ||
+                            expectedImage.naturalHeight !== freshImage.naturalHeight) {
+                            return {changed: 0, maxDelta: 255, dimensionsDiffer: true};
+                        }
+                        const canvas = document.createElement('canvas');
+                        canvas.width = expectedImage.naturalWidth;
+                        canvas.height = expectedImage.naturalHeight;
+                        const context = canvas.getContext('2d', {willReadFrequently: true});
+                        context.drawImage(expectedImage, 0, 0);
+                        const expectedPixels = context.getImageData(0, 0, canvas.width, canvas.height);
+                        context.clearRect(0, 0, canvas.width, canvas.height);
+                        context.drawImage(freshImage, 0, 0);
+                        const freshPixels = context.getImageData(0, 0, canvas.width, canvas.height);
+                        let changed = 0;
+                        let maxDelta = 0;
+                        for (let offset = 0; offset < expectedPixels.data.length; offset += 4) {
+                            let pixelChanged = false;
+                            for (let channel = 0; channel < 4; channel++) {
+                                const delta = Math.abs(
+                                    expectedPixels.data[offset + channel] -
+                                    freshPixels.data[offset + channel]
+                                );
+                                if (delta !== 0) pixelChanged = true;
+                                if (delta > maxDelta) maxDelta = delta;
+                            }
+                            if (pixelChanged) changed++;
+                        }
+                        return {changed, maxDelta, dimensionsDiffer: false};
+                    }""",
+                    {
+                        "expectedUri": png_data_uri(checked_output / relative),
+                        "freshUri": png_data_uri(fresh_output / relative),
+                    },
+                )
+                if (
+                    result["dimensionsDiffer"]
+                    or result["changed"] > MAX_ANTIALIAS_PIXELS
+                    or result["maxDelta"] > MAX_ANTIALIAS_CHANNEL_DELTA
+                ):
+                    errors.append(
+                        f"Fresh PNG pixels differ for {relative}: "
+                        f"{result['changed']} changed pixels, "
+                        f"maximum channel delta {result['maxDelta']}"
+                    )
+        finally:
+            browser.close()
+    return errors
 
 
 def discover_views(page):
@@ -406,7 +500,7 @@ def write_output(output, manifest, guide):
         raise RuntimeError("Generated output validation failed: " + "; ".join(errors))
 
 
-def check_output(fresh_manifest, fresh_guide, compare_pixels=False):
+def check_output(fresh_output, fresh_manifest, fresh_guide, compare_pixels=False):
     output = DEFAULT_OUTPUT
     checked_manifest = json.loads((output / "webui" / "manifest.json").read_text(encoding="utf-8"))
     checked_guide = (output / "visual-guide.md").read_text(encoding="utf-8")
@@ -422,8 +516,10 @@ def check_output(fresh_manifest, fresh_guide, compare_pixels=False):
             errors.append(f"Manifest {key} is stale; regenerate the visual guide")
     if checked_manifest.get("views") != fresh_manifest.get("views"):
         errors.append("Rendered view structure differs; regenerate the visual guide")
-    if compare_pixels and checked_manifest.get("images") != fresh_manifest.get("images"):
-        errors.append("Fresh PNG hashes or dimensions differ; use the pinned CI artifact")
+    if compare_pixels:
+        errors.extend(
+            compare_pixel_outputs(output, fresh_output, checked_manifest, fresh_manifest)
+        )
     if checked_guide != fresh_guide:
         errors.append("visual-guide.md differs; regenerate the visual guide")
     return errors
@@ -440,7 +536,7 @@ def main():
     parser.add_argument(
         "--check-pixels",
         action="store_true",
-        help="Also require fresh PNG hashes and dimensions to match in the pinned CI environment",
+        help="Also compare fresh PNG dimensions and pixels with a strict antialiasing tolerance",
     )
     args = parser.parse_args()
     if args.check or args.check_pixels:
@@ -449,7 +545,7 @@ def main():
             fresh_manifest, fresh_guide = render(fresh_output)
             write_output(fresh_output, fresh_manifest, fresh_guide)
             errors = check_output(
-                fresh_manifest, fresh_guide, compare_pixels=args.check_pixels
+                fresh_output, fresh_manifest, fresh_guide, compare_pixels=args.check_pixels
             )
         if errors:
             for error in errors:

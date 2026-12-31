@@ -113,6 +113,23 @@ offset detection is enabled, it also sends and saves the detected fixed offset.
 Use **Write to Device** to apply changes to the source, time RIC, fallback, or
 offset. After a daylight-saving change, set the time again or edit the offset.
 
+### Repeater name sync
+
+Set the RIC that carries repeater-name status. The default is `8`; valid values
+are `0`–`2097151`. Older backups without this field default to `8`. Select
+**Write to Device** to apply the change.
+
+Sync messages update only the runtime name. They are not stored and do not
+trigger notifications or display wakeups. Payloads are trimmed to 31 bytes of
+printable ASCII, and empty payloads are ignored. Changing the RIC clears the
+old name. Keep this RIC distinct from the time RIC and normal message RICs.
+
+The pager shows the name in its idle identity ticker and **Network** screen.
+RF-learned names expire with RF RSSI decay; WiFi-learned names expire on WiFi
+disconnect or AP loss. The name is not saved in SPIFFS.
+
+![Repeater name sync settings](webui/details-repeaterSettingsCard.png)
+
 ### WiFi, DAPNET, and ntfy
 
 Configure up to 32 known WiFi networks, the DAPNET account, and the ntfy

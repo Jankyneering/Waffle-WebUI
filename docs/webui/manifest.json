@@ -2,9 +2,9 @@
   "format": "waffle-webui-visual-guide",
   "version": 1,
   "source": "tools/webserial_config.html",
-  "source_sha256": "cce5fd7063ab4bd5cbcd8012a1349aae5321826fba43fdca9b14e48d04a1b30e",
+  "source_sha256": "37c4c64f23c926a482d489984d2db60fe2120f5181c5b42b053686551aec0c3d",
   "renderer": "tools/render_visual_guide.py",
-  "renderer_sha256": "f0530a263fe3a49da2649c3fe7a2ed0f7d144e6d7cfc8b898ddd9c42081123b6",
+  "renderer_sha256": "429fad5af400c6671b6c45f44b6724fdfc44572df58a22bb3d605a75395c77fd",
   "renderer_playwright_version": "1.66.1",
   "fixture_version": 1,
   "viewport": {
@@ -60,6 +60,14 @@
       "tab": "settings"
     },
     {
+      "id": "details-repeaterSettingsCard",
+      "kind": "details",
+      "title": "📡 Repeater name sync",
+      "selector": "#repeaterSettingsCard",
+      "image": "webui/details-repeaterSettingsCard.png",
+      "tab": "settings"
+    },
+    {
       "id": "details-wifiHandoverCard",
       "kind": "details",
       "title": "📡 WiFi / DAPNET / ntfy",
@@ -112,9 +120,9 @@
       "height": 526
     },
     "webui/tab-settings.png": {
-      "sha256": "006ecdba7642a6d89ca102538f2dff21ec590b4ad5d596c93cad75a8cc8799f6",
+      "sha256": "7ad13f0552bab53093863f4ce18eeb67c4160d946fc7e06d6f7b96e0a5f9c235",
       "width": 900,
-      "height": 1228
+      "height": 1311
     },
     "webui/tab-update.png": {
       "sha256": "f429a0a0467d96ed82127bb56bc1722e8f6579548bbcc0e2f92e0162999684c9",
@@ -131,13 +139,18 @@
       "width": 900,
       "height": 478
     },
+    "webui/details-repeaterSettingsCard.png": {
+      "sha256": "a258d0b7e3bedb0fcabac5166770970add91535c2e5142b7e9bf3455090e03a7",
+      "width": 900,
+      "height": 197
+    },
     "webui/details-wifiHandoverCard.png": {
-      "sha256": "89348756a7cce45d9474ccc0bd4ab3e361156126e6fba139c853b5546b838775",
+      "sha256": "ab7aab67e3920c58491b1be994e28fb141cabca36d5dd25bb56e71210595aa4d",
       "width": 900,
       "height": 1871
     },
     "webui/details-pocsagAddressesCard.png": {
-      "sha256": "d6c907b6f897bd9044798030b268049fce5a578db265d1946b500f00e4cfcf87",
+      "sha256": "d270438958784c1968a8510a358622be0c602ce58b4f27d7cc01ea2efc6ad3c9",
       "width": 900,
       "height": 1337
     },
