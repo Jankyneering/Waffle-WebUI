@@ -2,7 +2,7 @@
   "format": "waffle-webui-visual-guide",
   "version": 1,
   "source": "tools/webserial_config.html",
-  "source_sha256": "37c4c64f23c926a482d489984d2db60fe2120f5181c5b42b053686551aec0c3d",
+  "source_sha256": "2baf3e6f9db68bcbc126301863bd44ed54573df50d2d43724797e881891228a5",
   "renderer": "tools/render_visual_guide.py",
   "renderer_sha256": "429fad5af400c6671b6c45f44b6724fdfc44572df58a22bb3d605a75395c77fd",
   "renderer_playwright_version": "1.66.1",
@@ -140,14 +140,14 @@
       "height": 478
     },
     "webui/details-repeaterSettingsCard.png": {
-      "sha256": "a258d0b7e3bedb0fcabac5166770970add91535c2e5142b7e9bf3455090e03a7",
+      "sha256": "3108d2c5b5bb290a17312ffca3e15ecdd54d14e28b42af9352c201b56dcdf006",
       "width": 900,
       "height": 197
     },
     "webui/details-wifiHandoverCard.png": {
-      "sha256": "ab7aab67e3920c58491b1be994e28fb141cabca36d5dd25bb56e71210595aa4d",
+      "sha256": "9f6f0ec9383d2d72ea2d61cd9e1dfc66f534b76973567b01e6f4d17768ec56a4",
       "width": 900,
-      "height": 1871
+      "height": 1896
     },
     "webui/details-pocsagAddressesCard.png": {
       "sha256": "d270438958784c1968a8510a358622be0c602ce58b4f27d7cc01ea2efc6ad3c9",
