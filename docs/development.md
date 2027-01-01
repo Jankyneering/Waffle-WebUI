@@ -115,15 +115,17 @@ Only one program can own the serial port at a time.
 
 The tests cover the HTML controls, including handoff mode selection, legacy
 configuration fallback, timeout validation, `WIFI_BEGIN` payloads, scrolling-
-speed selection, per-RIC priority/ringtone/vibration table controls, legacy
-defaulting, validation, and `CONFIG_BEGIN` payloads.
+speed selection, per-RIC priority/ringtone/vibration table controls and column
+order, low-frequency sawtooth vibration previews, legacy defaulting, validation,
+and `CONFIG_BEGIN` payloads.
 They also check the shared 256-message full-backup limit, generation-aware
 stored-message row/bulk/custom/clear wiring, validated stream boundaries,
 writer-time fences, late-response drains, and flash guards, plus the updater,
 persistence, failure recovery, HTTP API, security checks, and static container
 configuration. They do not replace container, browser, WebSerial, or
 pager-hardware tests. The separate `tools/test_client_update.py` real-Chromium
-test exercises all 32 RIC rows' priority/ringtone/vibration round-trips and
+test exercises all 32 RIC rows' priority/ringtone/vibration round-trips, the
+Ringtone/Vibration pattern column order, all five sawtooth rumble patterns, and
 safe custom-name labels, 256/257 validation, generation rollover between bulk commands,
 legacy read-only streams, malformed rows and generation mismatches, raw stream
 errors, custom commands, stale-generation rejection, descending deletes,

@@ -125,7 +125,8 @@ class WebUiHtmlTests(unittest.TestCase):
         self.assertIn("<summary>🎵 Ringtone editor</summary>", self.html)
         self.assertNotIn("RIC notification editor", self.html)
         self.assertIn(
-            "<th>Comment</th><th>Priority</th><th>Ringtone</th>", self.html
+            "<th>Comment</th><th>Priority</th><th>Ringtone</th><th>Vibration pattern</th>",
+            self.html,
         )
         for element_id in (
             "notificationRic",
@@ -158,6 +159,8 @@ class WebUiHtmlTests(unittest.TestCase):
         self.assertIn("vibrationOptionsHtml()", build)
         self.assertIn("previewRicNotificationPattern(i, true)", build)
         self.assertIn("previewRicNotificationPattern(i, false)", build)
+        self.assertLess(build.index('id="addr_${i}_vi"'), build.index('id="addr_${i}_bu"'))
+        self.assertLess(build.index('id="addr_${i}_rt"'), build.index('id="addr_${i}_vb"'))
         refresh = self.html.split("function refreshRingtoneOptions() {", 1)[1].split(
             "function setNotificationNotesStatus", 1
         )[0]
@@ -169,6 +172,15 @@ class WebUiHtmlTests(unittest.TestCase):
             "const select = $(`addr_${slot}_${ringtone ? 'rt' : 'vb'}`);", preview
         )
         self.assertIn("const status = $('ricPreviewStatus');", preview)
+        self.assertIn("scheduleVibrationRumble(context, cursor, onMs)", preview)
+        self.assertIn("Browser vibration preview failed; continuing with audio", preview)
+        self.assertIn("Vibration rumble preview playing", preview)
+        self.assertNotIn("Vibration: ${vibrationPattern.join(' / ')} ms", preview)
+        rumble = self.html.split("function scheduleVibrationRumble", 1)[1].split(
+            "async function previewNotificationMelody", 1
+        )[0]
+        self.assertIn("oscillator.type = 'sawtooth'", rumble)
+        self.assertIn("oscillator.frequency.value = 70", rumble)
         self.assertNotIn("refreshNotificationEditor", self.html)
         self.assertNotIn("refreshNotificationSlotList", self.html)
 
