@@ -8,7 +8,7 @@ Release details are fixed demonstration fixtures. No serial, flash, erase, or
 settings-write buttons are clicked. Only Firmware Update / Recovery, tab, and
 collapsible-card navigation controls are used to select the views.
 
-HTML SHA-256: `9d9e25f6c979ce579e15a66eda964b4fa19f0b0ecc130e1df95a9b4cd4b386f8`.
+HTML SHA-256: `e7e0ab9a65266c7d12cae0cc4b23ffa93243b474db24dd806c1db88934824fd1`.
 
 Regenerate with `python3 tools/render_visual_guide.py`. See the
 [development guide](development.md#render-the-visual-guide) for the one-time
@@ -57,9 +57,9 @@ instructions and safety warnings.
 
 ![POCSAG Addresses (RICs)](webui/details-pocsagAddressesCard.png)
 
-#### 🔔 RIC notification editor
+#### 🎵 Ringtone editor
 
-![🔔 RIC notification editor](webui/details-notificationsCard.png)
+![🎵 Ringtone editor](webui/details-notificationsCard.png)
 
 ### 🔄 Update
 

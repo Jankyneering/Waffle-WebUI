@@ -119,6 +119,87 @@ def verify_scroll_speed_control(page):
     assert result["options"] == ["0", "1", "2", "3"], result["options"]
 
 
+def verify_ric_ringtone_layout(page):
+    result = page.evaluate(
+        """() => {
+            const headers = Array.from(
+                document.querySelectorAll('#pocsagAddressesCard th')
+            ).map(header => header.textContent.trim());
+            const rows = Array.from(document.querySelectorAll('#addressTable tr')).map((row, i) => ({
+                priorityTag: $(`addr_${i}_pr`).tagName,
+                ringtoneTag: $(`addr_${i}_rt`).tagName,
+                vibrationTag: $(`addr_${i}_vb`).tagName,
+                priorityOptions: Array.from($(`addr_${i}_pr`).options).map(option => option.value),
+                ringtoneOptions: Array.from($(`addr_${i}_rt`).options).map(option => option.value),
+                vibrationOptions: Array.from($(`addr_${i}_vb`).options).map(option => option.value),
+                ringtonePreview: !!$(`addr_${i}_rt_preview`),
+                vibrationPreview: !!$(`addr_${i}_vb_preview`)
+            }));
+            const config = {
+                ADDRESSES: Array.from({length: MAX_RICS}, (_, i) => ({
+                    a: 1000 + i, en: 1, no: 1, vi: 1, bu: 0, fl: 0,
+                    pr: i % 6, rt: i % 16, vb: i % 5, c: `RIC ${i}`
+                })),
+                CUSTOM_RINGTONES: Array.from({length: CUSTOM_RINGTONE_COUNT}, (_, i) => ({
+                    name: `Melody ${i + 1}`, notes: [{n: 60 + i, d: 100}]
+                }))
+            };
+            applyConfigToForm(config);
+            const selectedLabel = $('addr_6_rt').selectedOptions[0].textContent;
+            $('customRingtoneSlot').value = '6';
+            $('notificationRingtoneName').value = 'Morning <chime>';
+            $('notificationNotes').value = 'C4:200';
+            storeCustomRingtoneEditor();
+            const roundTrip = getAddressesFromTable();
+            const result = {
+                headers,
+                rows,
+                selectedLabel,
+                updatedLabel: $('addr_6_rt').options[6].textContent,
+                customSlotLabel: $('customRingtoneSlot').options[0].textContent,
+                injectedElements: $('addr_6_rt').querySelectorAll('chime').length,
+                notesError: notificationNotesError,
+                roundTrip: roundTrip.map(entry => ({
+                    pr: entry.pr, rt: entry.rt, vb: entry.vb
+                })),
+                oldControlsAbsent: [
+                    'notificationRic', 'notificationRicLabel', 'notificationPriority',
+                    'notificationRingtone', 'notificationVibration',
+                    'btnPreviewRingtone', 'btnPreviewVibration'
+                ].every(id => !$(id)),
+                summary: document.querySelector('#notificationsCard summary').textContent.trim(),
+                tableScroll: !!document.querySelector(
+                    '#pocsagAddressesCard .table-scroll .ric-table'
+                ),
+                separatePreviewStatus: !!$('ricPreviewStatus') && !!$('notificationPreviewStatus') &&
+                    $('ricPreviewStatus') !== $('notificationPreviewStatus')
+            };
+            applyConfigToForm({});
+            return result;
+        }"""
+    )
+    assert result["headers"][-3:] == ["Comment", "Priority", "Ringtone"], result["headers"]
+    assert len(result["rows"]) == 32, len(result["rows"])
+    for index, row in enumerate(result["rows"]):
+        assert row["priorityTag"] == "SELECT", (index, row)
+        assert row["ringtoneTag"] == "SELECT", (index, row)
+        assert row["vibrationTag"] == "SELECT", (index, row)
+        assert row["priorityOptions"] == ["0", "1", "2", "3", "4", "5"], (index, row)
+        assert row["ringtoneOptions"] == [str(value) for value in range(16)], (index, row)
+        assert row["vibrationOptions"] == ["0", "1", "2", "3", "4"], (index, row)
+        assert row["ringtonePreview"] and row["vibrationPreview"], (index, row)
+    for index, entry in enumerate(result["roundTrip"]):
+        assert entry == {"pr": index % 6, "rt": index % 16, "vb": index % 5}, (index, entry)
+    assert result["selectedLabel"] == "6 — Melody 1", result["selectedLabel"]
+    assert result["updatedLabel"] == "6 — Morning <chime>", result["updatedLabel"]
+    assert result["customSlotLabel"] == "6 — Morning <chime>", result["customSlotLabel"]
+    assert result["injectedElements"] == 0, result["injectedElements"]
+    assert result["notesError"] == "", result["notesError"]
+    assert result["oldControlsAbsent"], result["oldControlsAbsent"]
+    assert result["summary"] == "🎵 Ringtone editor", result["summary"]
+    assert result["tableScroll"] and result["separatePreviewStatus"], result
+
+
 def verify_full_backup_message_limit(page):
     result = page.evaluate(
         """() => {
@@ -888,6 +969,7 @@ def main():
                 assert page.title() == ORIGINAL_TITLE, page.title()
                 verify_handoff_controls(page)
                 verify_scroll_speed_control(page)
+                verify_ric_ringtone_layout(page)
                 verify_full_backup_message_limit(page)
                 install_message_harness(page)
                 verify_stored_message_actions(page)
@@ -985,7 +1067,7 @@ def main():
                 process.wait()
 
     print(
-        "PASS: handoff/scrolling, 256/257 backups, generation-aware row/bulk/custom/clear "
+        "PASS: handoff/scrolling, RIC priority/ringtone/vibration table round-trips, 256/257 backups, generation-aware row/bulk/custom/clear "
         "actions, bulk continuation race/identity/wrap guards, validated streams, malformed/legacy handling, long streams, timeout drain "
         "and retry, writer-time live fencing, flash guards, updater/cache/rate-limit/restore, "
         "Web Serial, base path, and zero container writes"

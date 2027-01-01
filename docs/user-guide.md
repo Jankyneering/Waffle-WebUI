@@ -239,29 +239,31 @@ Each row configures one RIC slot:
 - **On** enables message storage for that RIC.
 - **Notify** enables popup alerts.
 - **Vib**, **Buzz**, and **Flash** select notification methods when Notify is
-  on.
+  on. The Vib column also selects vibration patterns 0–4.
 - **Comment** gives the slot a readable name.
+- **Priority** is 0–5, with 5 highest. A strictly higher-priority message
+  replaces the current popup. Equal or lower-priority messages remain pending.
+- **Ringtone** selects preset rhythms 0–4, the triple frequency sweep at 5, or
+  one of the ten shared custom melodies at 6–15.
+
+Use the ▶ buttons to preview a row's ringtone or vibration pattern. Browser
+previews use Web Audio and, when available, the browser vibration API.
 
 Use **Write to Device** to save the table. Out-of-range values are preserved
 with a warning, but they cannot match over-the-air messages.
 
-### RIC notification editor
+### Ringtone editor
 
-Priority is 0–5, with 5 highest. A strictly higher-priority message replaces
-the current popup. Equal or lower-priority messages remain pending.
+The custom melody editor maintains the ten melodies shared by all RICs. Assign
+them to RIC rows in **POCSAG Addresses (RICs)**. It accepts note tokens such as
+`C4:200`, `F#4:150`, and `R:100`. A melody can contain up to 64 notes or rests.
+Each duration is 20–2000 ms, and the total is at most 5000 ms. MIDI import
+converts a melody to the same bounded format and flattens chords in time order.
 
-Ringtone patterns 0–4 are preset rhythms. Pattern 5 is a triple frequency
-sweep. Patterns 6–15 select ten shared custom melodies. Vibration patterns 0–4
-select preset vibration rhythms.
-
-The custom melody editor accepts note tokens such as `C4:200`, `F#4:150`, and
-`R:100`. A melody can contain up to 64 notes or rests. Each duration is
-20–2000 ms, and the total is at most 5000 ms. MIDI import converts a melody to
-the same bounded format and flattens chords in time order.
-
-Browser previews use Web Audio and, when available, the browser vibration API.
-A pager buzzer requires a passive piezo buzzer on the BUZZER pin. Select
-**Write to Device** to save notification changes.
+A pager buzzer requires a passive piezo buzzer on the BUZZER pin. Presets 0–4
+use fixed-frequency rhythms, preset 5 plays three rising frequency sweeps, and
+blank custom slots are silent. Select **Write to Device** to save both the RIC
+assignments and the shared custom ringtone library.
 
 ### Actions
 

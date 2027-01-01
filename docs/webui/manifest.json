@@ -2,7 +2,7 @@
   "format": "waffle-webui-visual-guide",
   "version": 1,
   "source": "tools/webserial_config.html",
-  "source_sha256": "9d9e25f6c979ce579e15a66eda964b4fa19f0b0ecc130e1df95a9b4cd4b386f8",
+  "source_sha256": "e7e0ab9a65266c7d12cae0cc4b23ffa93243b474db24dd806c1db88934824fd1",
   "renderer": "tools/render_visual_guide.py",
   "renderer_sha256": "429fad5af400c6671b6c45f44b6724fdfc44572df58a22bb3d605a75395c77fd",
   "renderer_playwright_version": "1.66.1",
@@ -86,7 +86,7 @@
     {
       "id": "details-notificationsCard",
       "kind": "details",
-      "title": "🔔 RIC notification editor",
+      "title": "🎵 Ringtone editor",
       "selector": "#notificationsCard",
       "image": "webui/details-notificationsCard.png",
       "tab": "settings"
@@ -120,9 +120,9 @@
       "height": 633
     },
     "webui/tab-settings.png": {
-      "sha256": "48f92f92c3673e95ac2089519c8cc7c0c93f6525d7c3496279e51ff7eef8776f",
+      "sha256": "fb827e70869fbfa9ea03dc555343295a26d707929aaf9be00de4bfba1b0f45a9",
       "width": 900,
-      "height": 1417
+      "height": 1426
     },
     "webui/tab-update.png": {
       "sha256": "f429a0a0467d96ed82127bb56bc1722e8f6579548bbcc0e2f92e0162999684c9",
@@ -150,14 +150,14 @@
       "height": 1896
     },
     "webui/details-pocsagAddressesCard.png": {
-      "sha256": "d6c907b6f897bd9044798030b268049fce5a578db265d1946b500f00e4cfcf87",
+      "sha256": "b4184a8f756dc00abc65f15bf76556086db547a61d119d25666df2e39a7e3bbd",
       "width": 900,
-      "height": 1337
+      "height": 2392
     },
     "webui/details-notificationsCard.png": {
-      "sha256": "b6426fe58ad00a32e0139b0ace3909934eaf71088560bbe95ead90e171967634",
+      "sha256": "47d2d62d485bbebb2230c1b0e4a47ac699311120e5e58a7c49b02bdf71e700ac",
       "width": 900,
-      "height": 841
+      "height": 601
     },
     "webui/details-localFilesFallback.png": {
       "sha256": "1fb90c00c633b4281fbf1b5e9d1e474a8cf86749b6555774fe3e74a1f1e1266f",
