@@ -2,7 +2,7 @@
   "format": "waffle-webui-visual-guide",
   "version": 1,
   "source": "tools/webserial_config.html",
-  "source_sha256": "e7e0ab9a65266c7d12cae0cc4b23ffa93243b474db24dd806c1db88934824fd1",
+  "source_sha256": "4153bb56d82ef1ae9da0be2104bda4f6e083c11d1a57c0b4f1ebe78fbec4af0f",
   "renderer": "tools/render_visual_guide.py",
   "renderer_sha256": "429fad5af400c6671b6c45f44b6724fdfc44572df58a22bb3d605a75395c77fd",
   "renderer_playwright_version": "1.66.1",
@@ -135,7 +135,7 @@
       "height": 835
     },
     "webui/details-timeSettingsCard.png": {
-      "sha256": "9dfafce4e723464a2d7485c03bf119b895c164dcce4a2fe338c49d887e4d31bb",
+      "sha256": "9e1cf454b07c89a257884218f4b7388edaa910eb856317d7b9d774235436cdf8",
       "width": 900,
       "height": 478
     },
@@ -150,17 +150,17 @@
       "height": 1896
     },
     "webui/details-pocsagAddressesCard.png": {
-      "sha256": "7e485716900a9cee4108db581bd2d346d86c12c7b4bad7b32a126b27e606f1a7",
+      "sha256": "ae9c98617faae224835b565f1d9681479f56ff61e85b7737e26207b50629baf4",
       "width": 900,
-      "height": 2442
+      "height": 2457
     },
     "webui/details-notificationsCard.png": {
-      "sha256": "8f04ba97aa92fbed1526fa5aaac8683c5e33ce216d043c0967ff490d2d58c80e",
+      "sha256": "1d89144b359f6664f108035af7fbdaa57dfef218d1edd64e2ea84ed7675a9efe",
       "width": 900,
-      "height": 589
+      "height": 604
     },
     "webui/details-localFilesFallback.png": {
-      "sha256": "d06e173ca8981909a18c95c89df3aa84b4783ff3b787a00ad25cce3704d83ef2",
+      "sha256": "1e8febae16b8b02a1fb3dee6708332cb2cec49be8ae6c19560e26babfa8eecec",
       "width": 900,
       "height": 246
     },
