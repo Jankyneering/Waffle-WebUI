@@ -129,6 +129,8 @@ def verify_ric_ringtone_layout(page):
                 priorityTag: $(`addr_${i}_pr`).tagName,
                 ringtoneTag: $(`addr_${i}_rt`).tagName,
                 vibrationTag: $(`addr_${i}_vb`).tagName,
+                vibrationEnabledInMethodColumn: row.cells[4].querySelector(`#addr_${i}_vi`) !== null,
+                vibrationPatternAfterRingtone: row.cells[10].querySelector(`#addr_${i}_vb`) !== null,
                 priorityOptions: Array.from($(`addr_${i}_pr`).options).map(option => option.value),
                 ringtoneOptions: Array.from($(`addr_${i}_rt`).options).map(option => option.value),
                 vibrationOptions: Array.from($(`addr_${i}_vb`).options).map(option => option.value),
@@ -137,7 +139,7 @@ def verify_ric_ringtone_layout(page):
             }));
             const config = {
                 ADDRESSES: Array.from({length: MAX_RICS}, (_, i) => ({
-                    a: 1000 + i, en: 1, no: 1, vi: 1, bu: 0, fl: 0,
+                    a: 1000 + i, en: 1, no: 1, vi: i % 2, bu: 0, fl: 0,
                     pr: i % 6, rt: i % 16, vb: i % 5, c: `RIC ${i}`
                 })),
                 CUSTOM_RINGTONES: Array.from({length: CUSTOM_RINGTONE_COUNT}, (_, i) => ({
@@ -160,7 +162,7 @@ def verify_ric_ringtone_layout(page):
                 injectedElements: $('addr_6_rt').querySelectorAll('chime').length,
                 notesError: notificationNotesError,
                 roundTrip: roundTrip.map(entry => ({
-                    pr: entry.pr, rt: entry.rt, vb: entry.vb
+                    pr: entry.pr, rt: entry.rt, vi: entry.vi, vb: entry.vb
                 })),
                 oldControlsAbsent: [
                     'notificationRic', 'notificationRicLabel', 'notificationPriority',
@@ -178,18 +180,20 @@ def verify_ric_ringtone_layout(page):
             return result;
         }"""
     )
-    assert result["headers"][-3:] == ["Comment", "Priority", "Ringtone"], result["headers"]
+    assert result["headers"][-4:] == ["Comment", "Priority", "Ringtone", "Vibration pattern"], result["headers"]
     assert len(result["rows"]) == 32, len(result["rows"])
     for index, row in enumerate(result["rows"]):
         assert row["priorityTag"] == "SELECT", (index, row)
         assert row["ringtoneTag"] == "SELECT", (index, row)
         assert row["vibrationTag"] == "SELECT", (index, row)
+        assert row["vibrationEnabledInMethodColumn"], (index, row)
+        assert row["vibrationPatternAfterRingtone"], (index, row)
         assert row["priorityOptions"] == ["0", "1", "2", "3", "4", "5"], (index, row)
         assert row["ringtoneOptions"] == [str(value) for value in range(16)], (index, row)
         assert row["vibrationOptions"] == ["0", "1", "2", "3", "4"], (index, row)
         assert row["ringtonePreview"] and row["vibrationPreview"], (index, row)
     for index, entry in enumerate(result["roundTrip"]):
-        assert entry == {"pr": index % 6, "rt": index % 16, "vb": index % 5}, (index, entry)
+        assert entry == {"pr": index % 6, "rt": index % 16, "vi": index % 2, "vb": index % 5}, (index, entry)
     assert result["selectedLabel"] == "6 — Melody 1", result["selectedLabel"]
     assert result["updatedLabel"] == "6 — Morning <chime>", result["updatedLabel"]
     assert result["customSlotLabel"] == "6 — Morning <chime>", result["customSlotLabel"]
@@ -198,6 +202,87 @@ def verify_ric_ringtone_layout(page):
     assert result["oldControlsAbsent"], result["oldControlsAbsent"]
     assert result["summary"] == "🎵 Ringtone editor", result["summary"]
     assert result["tableScroll"] and result["separatePreviewStatus"], result
+
+
+def verify_vibration_rumble_preview(page):
+    results = page.evaluate(
+        """async () => {
+            const originalAudio = notificationAudio;
+            const originalVibrate = Object.getOwnPropertyDescriptor(navigator, 'vibrate');
+            let throwHaptics = false;
+            Object.defineProperty(navigator, 'vibrate', {
+                configurable: true,
+                value: () => {
+                    if (throwHaptics) throw new Error('haptics unavailable');
+                }
+            });
+            const oscillators = [];
+            const fakeContext = {
+                currentTime: 1,
+                destination: {},
+                createOscillator() {
+                    const oscillator = {
+                        type: '',
+                        frequency: {value: 0},
+                        startTime: null,
+                        stopTime: null,
+                        connect() {},
+                        start(start) { this.startTime = start; },
+                        stop(stop) { this.stopTime = stop; }
+                    };
+                    oscillators.push(oscillator);
+                    return oscillator;
+                },
+                createGain() {
+                    return {
+                        gain: {setValueAtTime() {}},
+                        connect() {}
+                    };
+                }
+            };
+            const capture = async value => {
+                oscillators.length = 0;
+                $('addr_0_vb').value = String(value);
+                await previewRicNotificationPattern(0, false);
+                return {
+                    value,
+                    types: oscillators.map(oscillator => oscillator.type),
+                    frequencies: oscillators.map(oscillator => oscillator.frequency.value),
+                    durations: oscillators.map(oscillator => oscillator.stopTime - oscillator.startTime),
+                    status: $('ricPreviewStatus').textContent
+                };
+            };
+            const results = [];
+            notificationAudio = async () => fakeContext;
+            try {
+                for (let value = 0; value < 5; value++) results.push(await capture(value));
+                throwHaptics = true;
+                results.push(await capture(0));
+            } finally {
+                notificationAudio = originalAudio;
+                if (originalVibrate) Object.defineProperty(navigator, 'vibrate', originalVibrate);
+                else delete navigator.vibrate;
+                $('addr_0_vb').value = '0';
+            }
+            return results;
+        }"""
+    )
+    expected_counts = [1, 2, 3, 1, 3]
+    expected_durations = [[0.3], [0.15, 0.15], [0.1, 0.1, 0.1], [0.6], [0.1, 0.1, 0.35]]
+    assert len(results) == 6, results
+    for result, expected_count, durations in zip(results[:5], expected_counts, expected_durations):
+        assert len(result["types"]) == expected_count, result
+        assert result["types"] == ["sawtooth"] * expected_count, result
+        assert result["frequencies"] == [70] * expected_count, result
+        assert len(result["durations"]) == expected_count, result
+        for actual, expected in zip(result["durations"], durations):
+            assert abs(actual - expected) < 0.000001, (result, actual, expected)
+        assert result["status"] == "Vibration rumble preview playing", result
+        assert "ms" not in result["status"], result
+    haptic_failure = results[5]
+    assert haptic_failure["types"] == ["sawtooth"], haptic_failure
+    assert haptic_failure["frequencies"] == [70], haptic_failure
+    assert haptic_failure["status"] == "Vibration rumble preview playing", haptic_failure
 
 
 def verify_full_backup_message_limit(page):
@@ -970,6 +1055,7 @@ def main():
                 verify_handoff_controls(page)
                 verify_scroll_speed_control(page)
                 verify_ric_ringtone_layout(page)
+                verify_vibration_rumble_preview(page)
                 verify_full_backup_message_limit(page)
                 install_message_harness(page)
                 verify_stored_message_actions(page)
@@ -1067,7 +1153,7 @@ def main():
                 process.wait()
 
     print(
-        "PASS: handoff/scrolling, RIC priority/ringtone/vibration table round-trips, 256/257 backups, generation-aware row/bulk/custom/clear "
+        "PASS: handoff/scrolling, RIC priority/ringtone/vibration table round-trips and column order, five sawtooth rumble previews, 256/257 backups, generation-aware row/bulk/custom/clear "
         "actions, bulk continuation race/identity/wrap guards, validated streams, malformed/legacy handling, long streams, timeout drain "
         "and retry, writer-time live fencing, flash guards, updater/cache/rate-limit/restore, "
         "Web Serial, base path, and zero container writes"

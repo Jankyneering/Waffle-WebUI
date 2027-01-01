@@ -239,15 +239,18 @@ Each row configures one RIC slot:
 - **On** enables message storage for that RIC.
 - **Notify** enables popup alerts.
 - **Vib**, **Buzz**, and **Flash** select notification methods when Notify is
-  on. The Vib column also selects vibration patterns 0–4.
+  on. Vib enables the vibration method; its pattern is selected separately.
 - **Comment** gives the slot a readable name.
 - **Priority** is 0–5, with 5 highest. A strictly higher-priority message
   replaces the current popup. Equal or lower-priority messages remain pending.
 - **Ringtone** selects preset rhythms 0–4, the triple frequency sweep at 5, or
   one of the ten shared custom melodies at 6–15.
+- **Vibration pattern**, immediately to the right of Ringtone, selects vibration
+  patterns 0–4.
 
-Use the ▶ buttons to preview a row's ringtone or vibration pattern. Browser
-previews use Web Audio and, when available, the browser vibration API.
+Use the ▶ buttons to preview a row's ringtone or vibration pattern. Ringtone
+previews use Web Audio. Vibration previews play a low-frequency sawtooth rumble
+and, when available, also use the browser vibration API.
 
 Use **Write to Device** to save the table. Out-of-range values are preserved
 with a warning, but they cannot match over-the-air messages.
