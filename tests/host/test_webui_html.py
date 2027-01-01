@@ -121,6 +121,57 @@ class WebUiHtmlTests(unittest.TestCase):
         self.assertIn("SCROLL_SPEED: scrollSpeed", header)
         self.assertIn("Button-driven menu movement is unchanged.", self.html)
 
+    def test_ric_patterns_are_edited_in_the_address_table(self):
+        self.assertIn("<summary>🎵 Ringtone editor</summary>", self.html)
+        self.assertNotIn("RIC notification editor", self.html)
+        self.assertIn(
+            "<th>Comment</th><th>Priority</th><th>Ringtone</th>", self.html
+        )
+        for element_id in (
+            "notificationRic",
+            "notificationRicLabel",
+            "notificationPriority",
+            "notificationRingtone",
+            "notificationVibration",
+            "btnPreviewRingtone",
+            "btnPreviewVibration",
+        ):
+            self.assertNotIn(f'id="{element_id}"', self.html)
+        for element_id in (
+            "customRingtoneSlot",
+            "notificationRingtoneName",
+            "notificationNotes",
+            "notificationNotesStatus",
+            "notificationPreviewStatus",
+            "ricPreviewStatus",
+        ):
+            self.assertEqual(self.html.count(f'id="{element_id}"'), 1)
+
+        build = self.html.split("function buildAddressTable() {", 1)[1].split(
+            "function getInvalidRicSlots", 1
+        )[0]
+        for control in ("pr", "rt", "vb"):
+            self.assertIn(f'id="addr_${{i}}_{control}"', build)
+            self.assertNotIn(f'type="hidden" id="addr_${{i}}_{control}"', build)
+        self.assertIn("priorityOptionsHtml()", build)
+        self.assertIn("ringtoneOptionsHtml()", build)
+        self.assertIn("vibrationOptionsHtml()", build)
+        self.assertIn("previewRicNotificationPattern(i, true)", build)
+        self.assertIn("previewRicNotificationPattern(i, false)", build)
+        refresh = self.html.split("function refreshRingtoneOptions() {", 1)[1].split(
+            "function setNotificationNotesStatus", 1
+        )[0]
+        self.assertIn("selects.push($(`addr_${i}_rt`))", refresh)
+        preview = self.html.split(
+            "async function previewRicNotificationPattern(slot, ringtone) {", 1
+        )[1].split("function readMidiVariableLength", 1)[0]
+        self.assertIn(
+            "const select = $(`addr_${slot}_${ringtone ? 'rt' : 'vb'}`);", preview
+        )
+        self.assertIn("const status = $('ricPreviewStatus');", preview)
+        self.assertNotIn("refreshNotificationEditor", self.html)
+        self.assertNotIn("refreshNotificationSlotList", self.html)
+
     def test_full_backup_message_limit_uses_one_shared_constant(self):
         self.assertEqual(self.html.count("const STORED_MESSAGE_LIMIT = 256;"), 1)
         validator = self.html.split("function validateFullBackup(backup) {", 1)[1].split(
