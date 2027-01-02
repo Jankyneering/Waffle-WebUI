@@ -8,7 +8,7 @@ Release details are fixed demonstration fixtures. No serial, flash, erase, or
 settings-write buttons are clicked. Only Firmware Update / Recovery, tab, and
 collapsible-card navigation controls are used to select the views.
 
-HTML SHA-256: `4153bb56d82ef1ae9da0be2104bda4f6e083c11d1a57c0b4f1ebe78fbec4af0f`.
+HTML SHA-256: `8bf1672d0198ed1310df9aad67639d2a07ed20fe2d3b1eca5aa32fc34c986e26`.
 
 Regenerate with `python3 tools/render_visual_guide.py`. See the
 [development guide](development.md#render-the-visual-guide) for the one-time
@@ -48,6 +48,10 @@ instructions and safety warnings.
 #### 📡 Repeater name sync
 
 ![📡 Repeater name sync](webui/details-repeaterSettingsCard.png)
+
+#### 🌦️ Weather settings
+
+![🌦️ Weather settings](webui/details-weatherSettingsCard.png)
 
 #### 📡 WiFi / DAPNET / ntfy
 
