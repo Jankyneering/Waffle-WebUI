@@ -178,6 +178,44 @@ disconnect or AP loss. The name is not saved in SPIFFS.
 
 ![Repeater name sync settings](webui/details-repeaterSettingsCard.png)
 
+### Weather settings
+
+**Enable Weather decoding and the pager Weather menu** independently activates
+both Weather decoding and the pager's **Weather** menu. Weather is disabled by
+default. For example:
+
+```text
+1235z EW9665/Ottignies: 3.9C h: 89% hPa: 1000.5 r: 0mm/h
+```
+
+UTC `HHMMz`, station/locality, and temperature in Celsius are required. Humidity
+(`h:`), pressure (`hPa:`), and rainfall rate (`r:`) are optional and may appear
+in any order. Missing metrics remain gaps in graphs; malformed reports do not
+replace the last valid report. Up to 12 reports are held in RAM only and are
+lost when the pager reboots.
+
+The Weather RIC defaults to `1080` and accepts a complete integer from
+`0`–`2097151`. It may overlap a normal **POCSAG Addresses (RICs)** slot: Weather
+decoding is additive, so that slot's normal storage, notifications, and
+ringtone behavior are unchanged. Weather has its own settings card and does not
+add a column to the RIC table.
+
+**Show Weather on idle screen** is independent of Weather activation and
+defaults to enabled. It affects only idle presentation; it does not enable
+decoding or the Weather menu.
+
+Select **Actions → Write to Device** to validate and upload `WEATHER_ENABLED`,
+`WEATHER_RIC`, and `WEATHER_IDLE_VIEW_ENABLED` in `CONFIG_BEGIN`. Legacy
+backups with none of these fields load the defaults `false`, `1080`, and `true`.
+Config-only and full-backup restores reject present fields with non-boolean
+values or a non-integer/out-of-range RIC, while allowing all three to be absent.
+Fresh backups retain the existing format version.
+
+Older firmware ignores unknown configuration keys. If a fresh `CONFIG_GET` does
+not return all three Weather fields, the card displays a compatibility warning;
+read the configuration back after writing to verify Weather support. This
+warning does not interrupt the normal upload flow.
+
 ### RF/WiFi mode and Auto handoff
 
 The **WiFi / DAPNET / ntfy** card has a four-mode **RF / WiFi mode** selector:

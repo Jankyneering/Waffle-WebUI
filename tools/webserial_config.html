@@ -639,6 +639,33 @@
                     </div>
                 </details>
 
+                <details class="card collapsible-card" id="weatherSettingsCard">
+                    <summary>🌦️ Weather settings</summary>
+                    <div>
+                        <label for="weatherEnabled" style="display:flex;gap:6px;align-items:center;">
+                            <input type="checkbox" id="weatherEnabled" style="width:auto;margin:0;">
+                            Enable Weather decoding and the pager Weather menu
+                        </label>
+                    </div>
+                    <div style="margin-top:8px;">
+                        <label for="weatherRic">Weather RIC address</label>
+                        <input type="number" id="weatherRic" value="1080" min="0" max="2097151" step="1" required style="width:140px;">
+                    </div>
+                    <div style="margin-top:8px;">
+                        <label for="weatherIdleViewEnabled" style="display:flex;gap:6px;align-items:center;">
+                            <input type="checkbox" id="weatherIdleViewEnabled" checked style="width:auto;margin:0;">
+                            Show Weather on idle screen
+                        </label>
+                    </div>
+                    <div id="weatherFirmwareWarning" style="color:#ffb000;font-size:0.8em;margin-top:8px;display:none;"></div>
+                    <div style="color:#666;font-size:0.8em;margin-top:8px;">
+                        Example: <code>1235z EW9665/Ottignies: 3.9C h: 89% hPa: 1000.5 r: 0mm/h</code>.
+                        UTC <code>HHMMz</code>, station/locality, and temperature are required; <code>h:</code>, <code>hPa:</code>, and <code>r:</code> are optional and may appear in any order.
+                        Up to 12 reports are held in RAM only and are lost on reboot. Weather activation independently enables decoding and the pager Weather menu.
+                        The Weather RIC may overlap a normal ADDRESSES slot; decoding is additive and does not change that slot's storage or notifications. Idle presentation is independent of Weather activation.
+                    </div>
+                </details>
+
                 <!-- WiFi / DAPNET / ntfy -->
                 <details class="card collapsible-card" id="wifiHandoverCard">
                     <summary>📡 WiFi / DAPNET / ntfy</summary>
@@ -1976,6 +2003,18 @@
             return Math.round(offset * 60) / 60;
         }
 
+        function validateWeatherConfigFields(config, label = 'Invalid configuration') {
+            for (const key of ['WEATHER_ENABLED', 'WEATHER_IDLE_VIEW_ENABLED']) {
+                if (config[key] !== undefined && typeof config[key] !== 'boolean') {
+                    throw new Error(`${label}: ${key} must be a boolean`);
+                }
+            }
+            if (config.WEATHER_RIC !== undefined &&
+                (!Number.isInteger(config.WEATHER_RIC) || config.WEATHER_RIC < 0 || config.WEATHER_RIC > POCSAG_MAX_RIC)) {
+                throw new Error(`${label}: WEATHER_RIC must be an integer between 0 and ${POCSAG_MAX_RIC}`);
+            }
+        }
+
         function validateConfigUploadFields(addrs, wifiNets) {
             validateConfigTextField($('pagerName').value, 31, 'Pager name');
             validateConfigTextField($('callsign').value, 31, 'Callsign');
@@ -2987,6 +3026,27 @@
                 : '';
         }
 
+        function setWeatherFirmwareWarning(visible) {
+            const warning = $('weatherFirmwareWarning');
+            warning.style.display = visible ? 'block' : 'none';
+            warning.textContent = visible
+                ? 'The connected firmware did not return all Weather settings. Older firmware ignores WEATHER_ENABLED, WEATHER_RIC, and WEATHER_IDLE_VIEW_ENABLED; read the configuration back after writing to verify support.'
+                : '';
+        }
+
+        function weatherUploadSettings() {
+            const ricRaw = String($('weatherRic').value).trim();
+            const ric = Number(ricRaw);
+            if (!/^\d+$/.test(ricRaw) || !Number.isInteger(ric) || ric < 0 || ric > POCSAG_MAX_RIC) {
+                throw new Error(`Weather RIC must be a complete integer between 0 and ${POCSAG_MAX_RIC}`);
+            }
+            return {
+                enabled: $('weatherEnabled').checked === true,
+                ric,
+                idleViewEnabled: $('weatherIdleViewEnabled').checked === true
+            };
+        }
+
         function applyHandoffConfigToForm(config) {
             $('wifiRfMode').value = WIFI_RF_MODES.includes(config.WIFI_RF_MODE)
                 ? config.WIFI_RF_MODE
@@ -3013,12 +3073,16 @@
             if (!config || typeof config !== 'object' || Array.isArray(config)) {
                 throw new Error('Configuration backup must contain a JSON object');
             }
+            validateWeatherConfigFields(config);
             const ringtoneData = migrateLegacyRingtoneConfig(config);
             setCustomRingtonesToEditor(ringtoneData.customRingtones);
             $('pagerName').value = config.PAGER_NAME || config.CALLSIGN || 'Waffle';
             $('callsign').value = config.CALLSIGN || '';
             $('xtimeAddress').value = config.XTIME_ADDRESS || 208;
             $('repeaterNameSyncRic').value = config.REPEATER_NAME_SYNC_RIC ?? 8;
+            $('weatherEnabled').checked = config.WEATHER_ENABLED === true;
+            $('weatherRic').value = config.WEATHER_RIC ?? 1080;
+            $('weatherIdleViewEnabled').checked = config.WEATHER_IDLE_VIEW_ENABLED ?? true;
             $('timeSource').value = config.TIME_SOURCE === 1 ? '1' : '0';
             $('timeRicFallback').checked = config.TIME_RIC_FALLBACK === true;
             $('frequency').value = config.FREQUENCY ?? 439.98750;
@@ -3124,6 +3188,10 @@
                     const config = JSON.parse(line.substring(7));
                     applyConfigToForm(config);
                     setHandoffFirmwareWarning(config.WIFI_RF_MODE === undefined);
+                    setWeatherFirmwareWarning(
+                        config.WEATHER_ENABLED === undefined || config.WEATHER_RIC === undefined ||
+                        config.WEATHER_IDLE_VIEW_ENABLED === undefined
+                    );
                     log('Config received from device');
                     showStatus('Configuration loaded', false);
                     if (configExportResolve) {
@@ -4903,6 +4971,7 @@
                     }
                 }
                 const handoffUpload = handoffUploadSettings();
+                const weatherUpload = weatherUploadSettings();
 
                 // Step 1: CONFIG_BEGIN with header
                 bar.style.width = '0%';
@@ -4913,6 +4982,9 @@
                     CALLSIGN: $('callsign').value,
                     XTIME_ADDRESS: parseInt($('xtimeAddress').value) || 208,
                     REPEATER_NAME_SYNC_RIC: repeaterNameSyncRic,
+                    WEATHER_ENABLED: weatherUpload.enabled,
+                    WEATHER_RIC: weatherUpload.ric,
+                    WEATHER_IDLE_VIEW_ENABLED: weatherUpload.idleViewEnabled,
                     TIMEZONE_OFFSET_H: timezoneOffset,
                     TIME_SOURCE: Number($('timeSource').value) === 1 ? 1 : 0,
                     TIME_RIC_FALLBACK: $('timeRicFallback').checked,
@@ -5151,6 +5223,7 @@
                 throw new Error('Invalid full backup: config must contain a CALLSIGN string');
             }
             if (config.CALLSIGN !== backup.callsign) throw new Error('Invalid full backup: callsign metadata does not match config');
+            validateWeatherConfigFields(config, 'Invalid full backup');
             if (config.CUSTOM_RINGTONES !== undefined) normalizeCustomRingtoneLibrary(config.CUSTOM_RINGTONES);
             if (config.PAGER_NAME !== undefined && config.PAGER_NAME !== backup.pager_name) {
                 throw new Error('Invalid full backup: pager_name metadata does not match config');
@@ -5336,6 +5409,7 @@
                 if (!config || typeof config !== 'object' || Array.isArray(config) || typeof config.CALLSIGN !== 'string') {
                     throw new Error('Invalid pager backup: expected an object with a CALLSIGN string');
                 }
+                validateWeatherConfigFields(config, 'Invalid pager backup');
                 if (config.CUSTOM_RINGTONES !== undefined) normalizeCustomRingtoneLibrary(config.CUSTOM_RINGTONES);
                 if (config.ADDRESSES !== undefined &&
                     (!Array.isArray(config.ADDRESSES) || config.ADDRESSES.some(entry =>

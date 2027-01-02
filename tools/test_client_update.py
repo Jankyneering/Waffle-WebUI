@@ -119,6 +119,281 @@ def verify_scroll_speed_control(page):
     assert result["options"] == ["0", "1", "2", "3"], result["options"]
 
 
+def verify_weather_controls(page):
+    result = page.evaluate(
+        """() => {
+            const loadCases = [
+                {},
+                {WEATHER_ENABLED: false, WEATHER_RIC: 0, WEATHER_IDLE_VIEW_ENABLED: false},
+                {WEATHER_ENABLED: true, WEATHER_RIC: 2097151, WEATHER_IDLE_VIEW_ENABLED: true},
+                {WEATHER_ENABLED: true},
+                {WEATHER_IDLE_VIEW_ENABLED: false}
+            ];
+            const loaded = loadCases.map(config => {
+                applyConfigToForm(config);
+                return {
+                    enabled: $('weatherEnabled').checked,
+                    ric: Number($('weatherRic').value),
+                    idle: $('weatherIdleViewEnabled').checked
+                };
+            });
+            const invalidConfigs = [
+                {WEATHER_ENABLED: 0},
+                {WEATHER_ENABLED: 1},
+                {WEATHER_ENABLED: 'true'},
+                {WEATHER_ENABLED: null},
+                {WEATHER_IDLE_VIEW_ENABLED: 0},
+                {WEATHER_IDLE_VIEW_ENABLED: 'false'},
+                {WEATHER_RIC: -1},
+                {WEATHER_RIC: 2097152},
+                {WEATHER_RIC: 1.5},
+                {WEATHER_RIC: '1080'},
+                {WEATHER_RIC: null}
+            ];
+            const invalidRejected = invalidConfigs.map(config => {
+                try {
+                    applyConfigToForm(config);
+                    return false;
+                } catch (error) {
+                    return true;
+                }
+            });
+            handleLine('CONFIG:' + JSON.stringify({CALLSIGN: 'N0CALL'}));
+            const legacyWarningShown = $('weatherFirmwareWarning').style.display === 'block' &&
+                $('weatherFirmwareWarning').textContent.includes('Older firmware ignores');
+            const legacyDefaults = {
+                enabled: $('weatherEnabled').checked,
+                ric: Number($('weatherRic').value),
+                idle: $('weatherIdleViewEnabled').checked
+            };
+            handleLine('CONFIG:' + JSON.stringify({
+                CALLSIGN: 'N0CALL',
+                WEATHER_ENABLED: false,
+                WEATHER_RIC: 0,
+                WEATHER_IDLE_VIEW_ENABLED: false
+            }));
+            const currentWarningHidden = $('weatherFirmwareWarning').style.display === 'none';
+            const explicitFalseLoaded = !$('weatherEnabled').checked &&
+                Number($('weatherRic').value) === 0 && !$('weatherIdleViewEnabled').checked;
+            applyConfigToForm({});
+            return {
+                loaded,
+                invalidRejected,
+                legacyWarningShown,
+                legacyDefaults,
+                currentWarningHidden,
+                explicitFalseLoaded
+            };
+        }"""
+    )
+    assert result["loaded"] == [
+        {"enabled": False, "ric": 1080, "idle": True},
+        {"enabled": False, "ric": 0, "idle": False},
+        {"enabled": True, "ric": 2097151, "idle": True},
+        {"enabled": True, "ric": 1080, "idle": True},
+        {"enabled": False, "ric": 1080, "idle": False},
+    ], result["loaded"]
+    assert all(result["invalidRejected"]), result["invalidRejected"]
+    assert result["legacyWarningShown"], result
+    assert result["legacyDefaults"] == {"enabled": False, "ric": 1080, "idle": True}
+    assert result["currentWarningHidden"] and result["explicitFalseLoaded"], result
+
+
+def verify_weather_upload(page):
+    result = page.evaluate(
+        """async () => {
+            const originalSend = sendConfigUploadCommand;
+            const commands = [];
+            const uploads = [];
+            sendConfigUploadCommand = async command => { commands.push(command); };
+            const cases = [
+                {WEATHER_ENABLED: false, WEATHER_RIC: 0, WEATHER_IDLE_VIEW_ENABLED: false},
+                {WEATHER_ENABLED: false, WEATHER_RIC: 2097151, WEATHER_IDLE_VIEW_ENABLED: true},
+                {WEATHER_ENABLED: true, WEATHER_RIC: 0, WEATHER_IDLE_VIEW_ENABLED: false},
+                {WEATHER_ENABLED: true, WEATHER_RIC: 2097151, WEATHER_IDLE_VIEW_ENABLED: true},
+                {}
+            ];
+            let invalidUpload;
+            const invalidRejected = [];
+            const runUpload = async () => {
+                const status = $('configProgressText');
+                status.textContent = '';
+                $('btnSetConfig').disabled = false;
+                $('btnSetConfig').click();
+                const deadline = Date.now() + 15000;
+                while ((configUploadActive || status.textContent === '') && Date.now() < deadline) {
+                    await new Promise(resolve => setTimeout(resolve, 5));
+                }
+                if (configUploadActive || status.textContent === '') {
+                    throw new Error('Timed out waiting for mocked config upload');
+                }
+                return !status.textContent.startsWith('Error:');
+            };
+            try {
+                for (const weather of cases) {
+                    applyConfigToForm({CALLSIGN: 'N0CALL', ...weather});
+                    commands.length = 0;
+                    const ok = await runUpload();
+                    const begin = commands.find(command => command.startsWith('CONFIG_BEGIN '));
+                    const header = begin ? JSON.parse(begin.substring('CONFIG_BEGIN '.length)) : {};
+                    uploads.push({
+                        ok,
+                        enabled: header.WEATHER_ENABLED,
+                        ric: header.WEATHER_RIC,
+                        idle: header.WEATHER_IDLE_VIEW_ENABLED
+                    });
+                }
+                for (const value of ['', ' ', '-1', '2097152', '1.5', '1e3', '12x', 'Infinity']) {
+                    $('weatherRic').value = value;
+                    try {
+                        weatherUploadSettings();
+                        invalidRejected.push(false);
+                    } catch (error) {
+                        invalidRejected.push(true);
+                    }
+                }
+                applyConfigToForm({CALLSIGN: 'N0CALL'});
+                $('weatherRic').value = '1e3';
+                commands.length = 0;
+                const ok = await runUpload();
+                invalidUpload = {
+                    ok,
+                    beginCount: commands.filter(command => command.startsWith('CONFIG_BEGIN ')).length,
+                    error: $('configProgressText').textContent
+                };
+            } finally {
+                sendConfigUploadCommand = originalSend;
+                applyConfigToForm({});
+            }
+            return {uploads, invalidRejected, invalidUpload};
+        }"""
+    )
+    assert result["uploads"] == [
+        {"ok": True, "enabled": False, "ric": 0, "idle": False},
+        {"ok": True, "enabled": False, "ric": 2097151, "idle": True},
+        {"ok": True, "enabled": True, "ric": 0, "idle": False},
+        {"ok": True, "enabled": True, "ric": 2097151, "idle": True},
+        {"ok": True, "enabled": False, "ric": 1080, "idle": True},
+    ], result["uploads"]
+    assert all(result["invalidRejected"]), result["invalidRejected"]
+    assert not result["invalidUpload"]["ok"], result["invalidUpload"]
+    assert result["invalidUpload"]["beginCount"] == 0, result["invalidUpload"]
+    assert "Weather RIC" in result["invalidUpload"]["error"], result["invalidUpload"]
+
+
+def verify_weather_restore(page):
+    result = page.evaluate(
+        """async () => {
+            const input = $('configRestoreFile');
+            const originalPort = port;
+            const originalConfirm = window.confirm;
+            const originalFiles = Object.getOwnPropertyDescriptor(input, 'files');
+            const invalidConfigs = [
+                {WEATHER_ENABLED: 0},
+                {WEATHER_IDLE_VIEW_ENABLED: 'false'},
+                {WEATHER_RIC: -1},
+                {WEATHER_RIC: 2097152},
+                {WEATHER_RIC: 1.5},
+                {WEATHER_RIC: '1080'}
+            ];
+            const configOnlyRejected = [];
+            const fullRejected = [];
+            let confirmations = 0;
+            let legacyConfigOnlyConfirmed = false;
+            let legacyFullConfirmed = false;
+            let freshVersionRetained = false;
+            const setFile = config => {
+                Object.defineProperty(input, 'files', {
+                    configurable: true,
+                    value: [{name: 'weather.json', text: async () => JSON.stringify(config)}]
+                });
+            };
+            const fullBackup = config => ({
+                format: 'waffle-full-backup',
+                version: 1,
+                pager_name: 'Waffle',
+                callsign: 'N0CALL',
+                created_at: '2026-01-01T00:00:00Z',
+                config: {CALLSIGN: 'N0CALL', ...config},
+                messages: []
+            });
+            port = {};
+            flashInProgress = false;
+            configUploadActive = false;
+            configUploadPending = null;
+            configExportResolve = null;
+            fullBackupInProgress = false;
+            window.confirm = () => { confirmations += 1; return false; };
+            const runRestore = async () => {
+                const before = confirmations;
+                const status = $('configBackupStatus');
+                status.textContent = '';
+                $('btnRestoreConfig').disabled = false;
+                $('btnRestoreConfig').click();
+                const deadline = Date.now() + 5000;
+                while (confirmations === before && status.textContent === '' && Date.now() < deadline) {
+                    await new Promise(resolve => setTimeout(resolve, 5));
+                }
+                if (confirmations === before && status.textContent === '') {
+                    throw new Error('Timed out waiting for mocked backup restore');
+                }
+            };
+            try {
+                for (const weather of invalidConfigs) {
+                    let before = confirmations;
+                    setFile({CALLSIGN: 'N0CALL', ...weather});
+                    await runRestore();
+                    configOnlyRejected.push(
+                        confirmations === before &&
+                        $('configBackupStatus').textContent.includes('Invalid pager backup')
+                    );
+                    before = confirmations;
+                    setFile(fullBackup(weather));
+                    await runRestore();
+                    fullRejected.push(
+                        confirmations === before &&
+                        $('configBackupStatus').textContent.includes('Invalid full backup')
+                    );
+                }
+                let before = confirmations;
+                setFile({CALLSIGN: 'N0CALL'});
+                await runRestore();
+                legacyConfigOnlyConfirmed = confirmations === before + 1;
+                before = confirmations;
+                setFile(fullBackup({}));
+                await runRestore();
+                legacyFullConfirmed = confirmations === before + 1;
+                const fresh = fullBackup({
+                    WEATHER_ENABLED: false,
+                    WEATHER_RIC: 0,
+                    WEATHER_IDLE_VIEW_ENABLED: false
+                });
+                const validated = validateFullBackup(fresh);
+                freshVersionRetained = fresh.version === 1 && validated.config.WEATHER_RIC === 0 &&
+                    validated.config.WEATHER_ENABLED === false &&
+                    validated.config.WEATHER_IDLE_VIEW_ENABLED === false;
+            } finally {
+                port = originalPort;
+                window.confirm = originalConfirm;
+                if (originalFiles) Object.defineProperty(input, 'files', originalFiles);
+                else delete input.files;
+                applyConfigToForm({});
+            }
+            return {
+                configOnlyRejected,
+                fullRejected,
+                legacyConfigOnlyConfirmed,
+                legacyFullConfirmed,
+                freshVersionRetained
+            };
+        }"""
+    )
+    assert all(result["configOnlyRejected"]), result["configOnlyRejected"]
+    assert all(result["fullRejected"]), result["fullRejected"]
+    assert result["legacyConfigOnlyConfirmed"] and result["legacyFullConfirmed"], result
+    assert result["freshVersionRetained"], result
+
+
 def verify_ric_ringtone_layout(page):
     result = page.evaluate(
         """() => {
@@ -1054,6 +1329,9 @@ def main():
                 assert page.title() == ORIGINAL_TITLE, page.title()
                 verify_handoff_controls(page)
                 verify_scroll_speed_control(page)
+                verify_weather_controls(page)
+                verify_weather_upload(page)
+                verify_weather_restore(page)
                 verify_ric_ringtone_layout(page)
                 verify_vibration_rumble_preview(page)
                 verify_full_backup_message_limit(page)
@@ -1153,7 +1431,7 @@ def main():
                 process.wait()
 
     print(
-        "PASS: handoff/scrolling, RIC priority/ringtone/vibration table round-trips and column order, five sawtooth rumble previews, 256/257 backups, generation-aware row/bulk/custom/clear "
+        "PASS: handoff/scrolling, Weather defaults/validation/restores/all upload combinations and RIC boundaries, RIC priority/ringtone/vibration table round-trips and column order, five sawtooth rumble previews, 256/257 backups, generation-aware row/bulk/custom/clear "
         "actions, bulk continuation race/identity/wrap guards, validated streams, malformed/legacy handling, long streams, timeout drain "
         "and retry, writer-time live fencing, flash guards, updater/cache/rate-limit/restore, "
         "Web Serial, base path, and zero container writes"

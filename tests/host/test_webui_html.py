@@ -371,6 +371,98 @@ class WebUiHtmlTests(unittest.TestCase):
         ):
             self.assertIn(source, header)
 
+    def test_weather_controls_defaults_and_firmware_warning(self):
+        for element_id in (
+            "weatherSettingsCard",
+            "weatherEnabled",
+            "weatherRic",
+            "weatherIdleViewEnabled",
+            "weatherFirmwareWarning",
+        ):
+            self.assertEqual(self.html.count(f'id="{element_id}"'), 1)
+        self.assertIn(
+            'id="weatherRic" value="1080" min="0" max="2097151" step="1" required',
+            self.html,
+        )
+        self.assertIn("Enable Weather decoding and the pager Weather menu", self.html)
+        self.assertIn("Show Weather on idle screen", self.html)
+        self.assertIn(
+            "1235z EW9665/Ottignies: 3.9C h: 89% hPa: 1000.5 r: 0mm/h",
+            self.html,
+        )
+        self.assertIn("station/locality, and temperature are required", self.html)
+        self.assertIn("Up to 12 reports are held in RAM only", self.html)
+        self.assertIn("decoding is additive", self.html)
+        self.assertIn("Idle presentation is independent of Weather activation", self.html)
+
+        loader = self.html.split("function applyConfigToForm(config) {", 1)[1].split(
+            "function handleLine(line)", 1
+        )[0]
+        self.assertIn("validateWeatherConfigFields(config);", loader)
+        self.assertIn("config.WEATHER_ENABLED === true", loader)
+        self.assertIn("config.WEATHER_RIC ?? 1080", loader)
+        self.assertIn("config.WEATHER_IDLE_VIEW_ENABLED ?? true", loader)
+        received = self.html.split("} else if (line.startsWith('CONFIG:')) {", 1)[1].split(
+            "} else if (handleMessageProtocolLine(line))", 1
+        )[0]
+        self.assertIn("setWeatherFirmwareWarning(", received)
+        for key in ("WEATHER_ENABLED", "WEATHER_RIC", "WEATHER_IDLE_VIEW_ENABLED"):
+            self.assertIn(f"config.{key} === undefined", received)
+        self.assertIn("Older firmware ignores WEATHER_ENABLED", self.html)
+
+    def test_weather_upload_validation_and_payload(self):
+        validator = self.html.split("function weatherUploadSettings() {", 1)[1].split(
+            "function applyHandoffConfigToForm", 1
+        )[0]
+        for source in (
+            "const ricRaw = String($('weatherRic').value).trim()",
+            "const ric = Number(ricRaw)",
+            "/^\\d+$/.test(ricRaw)",
+            "!Number.isInteger(ric)",
+            "ric < 0",
+            "ric > POCSAG_MAX_RIC",
+            "enabled: $('weatherEnabled').checked === true",
+            "idleViewEnabled: $('weatherIdleViewEnabled').checked === true",
+        ):
+            self.assertIn(source, validator)
+        self.assertNotIn("parseInt($('weatherRic')", self.html)
+        self.assertNotIn("parseInt($('weatherRic').value) ||", self.html)
+        self.assertLess(
+            self.html.index("const weatherUpload = weatherUploadSettings();"),
+            self.html.index("await send('CONFIG_BEGIN '"),
+        )
+        header = self.html.split("await send('CONFIG_BEGIN ' + JSON.stringify({", 1)[1].split(
+            "}), 'OK:BEGIN');", 1
+        )[0]
+        for source in (
+            "WEATHER_ENABLED: weatherUpload.enabled",
+            "WEATHER_RIC: weatherUpload.ric",
+            "WEATHER_IDLE_VIEW_ENABLED: weatherUpload.idleViewEnabled",
+        ):
+            self.assertIn(source, header)
+
+    def test_weather_backup_validation_is_shared_and_legacy_compatible(self):
+        validator = self.html.split("function validateWeatherConfigFields(config", 1)[1].split(
+            "function validateConfigUploadFields", 1
+        )[0]
+        self.assertIn("config[key] !== undefined && typeof config[key] !== 'boolean'", validator)
+        self.assertIn("config.WEATHER_RIC !== undefined", validator)
+        self.assertIn("!Number.isInteger(config.WEATHER_RIC)", validator)
+        self.assertIn("config.WEATHER_RIC < 0", validator)
+        self.assertIn("config.WEATHER_RIC > POCSAG_MAX_RIC", validator)
+        full = self.html.split("function validateFullBackup(backup) {", 1)[1].split(
+            "function downloadFullBackup", 1
+        )[0]
+        config_only = self.html.split("async function restoreConfigFromFile() {", 1)[1].split(
+            "async function restoreFullBackup", 1
+        )[0]
+        self.assertIn("validateWeatherConfigFields(config, 'Invalid full backup');", full)
+        self.assertIn("validateWeatherConfigFields(config, 'Invalid pager backup');", config_only)
+        self.assertIn("backup.version !== 1", full)
+        self.assertIn("version: 1,", self.html)
+        self.assertNotIn("<th>Weather</th>", self.html)
+        self.assertNotIn("addr_${i}_weather", self.html)
+
     def test_tx_controls_are_absent(self):
         for identifier in (
             "POCSAG_TX",

@@ -115,9 +115,11 @@ Only one program can own the serial port at a time.
 
 The tests cover the HTML controls, including handoff mode selection, legacy
 configuration fallback, timeout validation, `WIFI_BEGIN` payloads, scrolling-
-speed selection, per-RIC priority/ringtone/vibration table controls and column
-order, low-frequency sawtooth vibration previews, legacy defaulting, validation,
-and `CONFIG_BEGIN` payloads.
+speed selection, Weather controls, strict legacy-aware backup validation,
+Weather defaults and `CONFIG_BEGIN` serialization, per-RIC
+priority/ringtone/vibration table controls and column order, low-frequency
+sawtooth vibration previews, legacy defaulting, validation, and `CONFIG_BEGIN`
+payloads.
 They also check the shared 256-message full-backup limit, generation-aware
 stored-message row/bulk/custom/clear wiring, validated stream boundaries,
 writer-time fences, late-response drains, and flash guards, plus the updater,
@@ -126,8 +128,12 @@ configuration. They do not replace container, browser, WebSerial, or
 pager-hardware tests. The separate `tools/test_client_update.py` real-Chromium
 test exercises all 32 RIC rows' priority/ringtone/vibration round-trips, the
 Ringtone/Vibration pattern column order, all five sawtooth rumble patterns, and
-safe custom-name labels, 256/257 validation, generation rollover between bulk commands,
-legacy read-only streams, malformed rows and generation mismatches, raw stream
+safe custom-name labels. Weather coverage includes all enable/idle
+combinations, RIC 0 and 2097151, malformed integers, strict config-only/full
+restore validation, legacy defaults, missing-readback warnings, and actual
+`CONFIG_BEGIN` payloads. The suite also checks 256/257 validation, generation
+rollover between bulk commands, legacy read-only streams, malformed rows and
+generation mismatches, raw stream
 errors, custom commands, stale-generation rejection, descending deletes,
 external-delete and identity-mismatch bulk cancellation, uint32 generation
 wrap, a delayed 256-row stream, timeout/late-response retry, a writer held
@@ -265,10 +271,10 @@ same-origin frame renders that copy and retains Web Serial access. The action
 is limited to once per minute and makes no container settings request. **Use
 container version** clears the browser copy. The browser regression test mocks
 GitHub and checks updates, reloads, rate limiting, restore, invalid HTML, Web
-Serial, and the `/webui` base path. It also checks handoff and scrolling-speed
-configuration loading, validation, upload payloads, legacy defaults, and
-firmware-warning behavior. Its message-protocol coverage includes generation
-rollover, custom delete/read/clear, complete-stream validation, legacy
+Serial, and the `/webui` base path. It also checks handoff, scrolling-speed,
+and Weather configuration loading, validation, upload payloads, legacy defaults,
+restores, and firmware-warning behavior. Its message-protocol coverage includes
+generation rollover, custom delete/read/clear, complete-stream validation, legacy
 read-only behavior, malformed rows, raw stream errors, long streams, late
 responses, writer-time live fencing, stale-generation rejection, and flash
 guards, in addition to the updater scenarios above.
